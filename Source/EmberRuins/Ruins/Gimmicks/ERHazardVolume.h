@@ -24,6 +24,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hazard", meta = (ClampMin = "0"))
 	float DamagePerSecond = 20.f;
 
+	/** プレイヤーが範囲内に入った／出た時（炎の見た目や効果音を BP で付ける用） */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Hazard")
+	void OnPlayerInsideChanged(bool bInside);
+
 protected:
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -31,5 +35,5 @@ private:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UBoxComponent> Zone;
 
-	float LogTimer = 0.f;
+	bool bPlayerInside = false;
 };

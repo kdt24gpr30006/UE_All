@@ -5,8 +5,6 @@
 #include "Components/BoxComponent.h"
 #include "Kismet/GameplayStatics.h"
 
-DEFINE_LOG_CATEGORY_STATIC(LogERHazard, Log, All);
-
 AERHazardVolume::AERHazardVolume()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -26,11 +24,11 @@ void AERHazardVolume::Tick(float DeltaSeconds)
 	TArray<AActor*> Targets;
 	Zone->GetOverlappingActors(Targets, AERPlayerCharacter::StaticClass());
 
-	LogTimer += DeltaSeconds;
-	if (LogTimer >= 1.f)
+	const bool bNowInside = Targets.Num() > 0;
+	if (bNowInside != bPlayerInside)
 	{
-		LogTimer = 0.f;
-		UE_LOG(LogERHazard, Log, TEXT("%s: overlapping=%d"), *GetName(), Targets.Num());
+		bPlayerInside = bNowInside;
+		OnPlayerInsideChanged(bPlayerInside);
 	}
 
 	for (AActor* Target : Targets)
