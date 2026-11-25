@@ -34,6 +34,8 @@ public:
 	void OnHealthChangedBP(float CurrentHp, float MaxHp);
 
 protected:
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UProgressBar> HealthBar;
 

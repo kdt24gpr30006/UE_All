@@ -18,6 +18,18 @@ class AERGameMode : public AGameModeBase
 	GENERATED_BODY()
 
 public:
+	AERGameMode();
+
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** 崩壊開始から時間切れまでの秒数 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Phase", meta = (ClampMin = "1"))
+	float CollapseDuration = 90.f;
+
+	/** 崩壊の残り時間（崩壊前は CollapseDuration） */
+	UFUNCTION(BlueprintPure, Category = "Phase")
+	float GetCollapseRemaining() const { return CollapseRemaining; }
+
 	/** フェーズが変化した時 */
 	UPROPERTY(BlueprintAssignable, Category = "Phase")
 	FEROnPhaseChanged OnPhaseChanged;
@@ -54,4 +66,5 @@ public:
 private:
 	EERGamePhase Phase = EERGamePhase::Playing;
 	bool bTreasureTaken = false;
+	float CollapseRemaining = 90.f;
 };

@@ -1,6 +1,7 @@
 // EmberRuins - HUD
 
 #include "Ruins/UI/ERHudWidget.h"
+#include "Ruins/Core/ERGameMode.h"
 #include "Ruins/Player/ERPlayerCharacter.h"
 #include "Ruins/Player/ERHealthComponent.h"
 #include "Ruins/Player/ERInventoryComponent.h"
@@ -27,6 +28,26 @@ void UERHudWidget::BindToPlayer(AERPlayerCharacter* Player)
 	// 現在の状態で表示を初期化する
 	HandleHealthChanged(Health->GetCurrentHp(), Health->MaxHp);
 	HandleInventoryChanged();
+}
+
+void UERHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	if (!TimerText)
+	{
+		return;
+	}
+
+	const AERGameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AERGameMode>() : nullptr;
+	if (GameMode && GameMode->GetPhase() == EERGamePhase::Collapsing)
+	{
+		TimerText->SetText(FText::FromString(FString::Printf(TEXT("崩壊まで %.1f"), GameMode->GetCollapseRemaining())));
+	}
+	else if (GameMode && GameMode->HasTreasure() == false)
+	{
+		TimerText->SetText(FText::GetEmpty());
+	}
 }
 
 void UERHudWidget::ShowMessage(const FText& Message, float Duration)

@@ -5,6 +5,28 @@
 #include "Kismet/GameplayStatics.h"
 #include "Engine/World.h"
 
+AERGameMode::AERGameMode()
+{
+	PrimaryActorTick.bCanEverTick = true;
+}
+
+void AERGameMode::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	if (Phase != EERGamePhase::Collapsing)
+	{
+		return;
+	}
+
+	CollapseRemaining = FMath::Max(0.f, CollapseRemaining - DeltaSeconds);
+	if (CollapseRemaining <= 0.f)
+	{
+		// 時間切れ（ゲームオーバー後は SetPhase が以降の変更を無視する）
+		SetPhase(EERGamePhase::GameOver);
+	}
+}
+
 void AERGameMode::SetPhase(EERGamePhase NewPhase)
 {
 	// 終了状態からは戻らない（死亡処理やクリア処理の二重実行を防ぐ）
@@ -35,6 +57,7 @@ void AERGameMode::NotifyTreasureTaken()
 	}
 
 	bTreasureTaken = true;
+	CollapseRemaining = CollapseDuration;
 	SetPhase(EERGamePhase::Collapsing);
 }
 
