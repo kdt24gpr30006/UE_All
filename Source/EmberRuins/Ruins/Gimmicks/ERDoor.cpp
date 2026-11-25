@@ -119,7 +119,6 @@ void AERDoor::HandleBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActo
 	}
 	else
 	{
-		const FText KeyName = UEnum::GetDisplayValueAsText(RequiredKey);
-		Player->ShowMessage(FText::FromString(FString::Printf(TEXT("%s の鍵が必要だ"), *KeyName.ToString())));
+		Player->ShowMessage(FText::FromString(FString::Printf(TEXT("%s の鍵が必要だ"), *ERKeyDisplayName(RequiredKey))));
 	}
 }

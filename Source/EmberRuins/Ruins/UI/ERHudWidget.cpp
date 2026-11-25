@@ -81,7 +81,7 @@ void UERHudWidget::HandleInventoryChanged()
 		FString KeyString;
 		for (const EERKeyType Key : Inventory->GetOwnedKeys())
 		{
-			KeyString += UEnum::GetDisplayValueAsText(Key).ToString() + TEXT(" ");
+			KeyString += ERKeyDisplayName(Key) + TEXT(" ");
 		}
 		KeysText->SetText(FText::FromString(KeyString.IsEmpty() ? TEXT("鍵: なし") : TEXT("鍵: ") + KeyString));
 	}

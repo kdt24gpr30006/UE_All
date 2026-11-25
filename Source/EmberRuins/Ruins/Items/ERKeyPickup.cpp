@@ -14,8 +14,7 @@ bool AERKeyPickup::TryCollect(AERPlayerCharacter* Player)
 
 	Player->GetInventory()->AddKey(KeyType);
 
-	const FText KeyName = UEnum::GetDisplayValueAsText(KeyType);
-	Player->ShowMessage(FText::FromString(FString::Printf(TEXT("%s の鍵を手に入れた"), *KeyName.ToString())));
+	Player->ShowMessage(FText::FromString(FString::Printf(TEXT("%s の鍵を手に入れた"), *ERKeyDisplayName(KeyType))));
 	return true;
 }
 

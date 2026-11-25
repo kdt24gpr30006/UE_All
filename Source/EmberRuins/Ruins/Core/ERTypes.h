@@ -15,6 +15,18 @@ enum class EERKeyType : uint8
 	Gold	UMETA(DisplayName = "Gold")
 };
 
+/** 鍵の日本語名（パッケージ版でも使えるよう、メタデータには頼らない） */
+inline FString ERKeyDisplayName(EERKeyType Key)
+{
+	switch (Key)
+	{
+	case EERKeyType::Stone:	return TEXT("石");
+	case EERKeyType::Bronze:	return TEXT("青銅");
+	case EERKeyType::Gold:	return TEXT("黄金");
+	default:				return TEXT("なし");
+	}
+}
+
 /** ゲームの進行フェーズ */
 UENUM(BlueprintType)
 enum class EERGamePhase : uint8
