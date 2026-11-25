@@ -5,6 +5,9 @@
 #include "Ruins/Player/ERPlayerCharacter.h"
 #include "Ruins/Player/ERHealthComponent.h"
 #include "Components/SphereComponent.h"
+#include "Components/PointLightComponent.h"
+#include "GameFramework/RotatingMovementComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
@@ -29,6 +32,22 @@ AERPickupBase::AERPickupBase()
 	{
 		Mesh->SetStaticMesh(SphereMesh.Object);
 	}
+
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GoldMat(TEXT("/Game/EmberRuins/Materials/MI_ER_Gold.MI_ER_Gold"));
+	if (GoldMat.Succeeded())
+	{
+		Mesh->SetMaterial(0, GoldMat.Object);
+	}
+
+	Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow"));
+	Glow->SetupAttachment(Sphere);
+	Glow->SetIntensity(500.f);
+	Glow->SetAttenuationRadius(350.f);
+	Glow->SetLightColor(FLinearColor(1.f, 0.8f, 0.4f));
+	Glow->SetCastShadows(false);
+
+	Spinner = CreateDefaultSubobject<URotatingMovementComponent>(TEXT("Spinner"));
+	Spinner->RotationRate = FRotator(0.f, 110.f, 0.f);
 }
 
 void AERPickupBase::BeginPlay()

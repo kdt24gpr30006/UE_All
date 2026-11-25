@@ -4,6 +4,21 @@
 #include "Ruins/Core/ERGameInstance.h"
 #include "Ruins/Player/ERPlayerCharacter.h"
 #include "Ruins/Player/ERHealthComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/ConstructorHelpers.h"
+
+AERHealPickup::AERHealPickup()
+{
+	// 緑色に光る壺
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> HealMat(TEXT("/Game/EmberRuins/Materials/MI_ER_Moss.MI_ER_Moss"));
+	if (HealMat.Succeeded())
+	{
+		Mesh->SetMaterial(0, HealMat.Object);
+	}
+	Glow->SetLightColor(FLinearColor(0.4f, 1.f, 0.5f));
+}
 
 bool AERHealPickup::TryCollect(AERPlayerCharacter* Player)
 {

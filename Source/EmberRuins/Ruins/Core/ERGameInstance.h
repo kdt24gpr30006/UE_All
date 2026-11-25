@@ -55,6 +55,9 @@ public:
 	/** セーブを削除して新規扱いにする */
 	void DeleteSave();
 
+	/** タイトル画面を一度表示したか（レベル再読み込みでは出さない） */
+	bool bTitleShown = false;
+
 	/** 読み込んだ位置と体力を、プレイヤーへ適用する分が残っているか */
 	bool HasPendingRestore() const { return bPendingRestore; }
 

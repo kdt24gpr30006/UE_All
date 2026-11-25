@@ -4,6 +4,31 @@
 #include "Ruins/Core/ERGameInstance.h"
 #include "Ruins/Player/ERPlayerCharacter.h"
 #include "Ruins/Player/ERInventoryComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/ConstructorHelpers.h"
+
+AERRelicPickup::AERRelicPickup()
+{
+	// 青白く光る菱形の遺物
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (CubeMesh.Succeeded())
+	{
+		Mesh->SetStaticMesh(CubeMesh.Object);
+	}
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> RelicMat(TEXT("/Game/EmberRuins/Materials/MI_ER_Water.MI_ER_Water"));
+	if (RelicMat.Succeeded())
+	{
+		Mesh->SetMaterial(0, RelicMat.Object);
+	}
+
+	Mesh->SetRelativeRotation(FRotator(45.f, 0.f, 45.f));
+	Mesh->SetRelativeScale3D(FVector(0.35f));
+	Glow->SetLightColor(FLinearColor(0.35f, 0.8f, 1.f));
+	Glow->SetIntensity(900.f);
+}
 
 bool AERRelicPickup::TryCollect(AERPlayerCharacter* Player)
 {

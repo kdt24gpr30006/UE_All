@@ -11,6 +11,9 @@ class AERHealPickup : public AERPickupBase
 {
 	GENERATED_BODY()
 
+public:
+	AERHealPickup();
+
 protected:
 	virtual bool TryCollect(AERPlayerCharacter* Player) override;
 	virtual bool IsAlreadyCollected(const UERGameInstance* Progress) const override;

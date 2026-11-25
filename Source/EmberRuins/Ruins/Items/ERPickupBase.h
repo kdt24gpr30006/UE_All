@@ -8,6 +8,8 @@
 
 class USphereComponent;
 class UStaticMeshComponent;
+class UPointLightComponent;
+class URotatingMovementComponent;
 class AERPlayerCharacter;
 class UERGameInstance;
 
@@ -45,6 +47,14 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> Mesh;
+
+	/** 取得物の周りを照らす光（色は派生クラスで変える） */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UPointLightComponent> Glow;
+
+	/** ゆっくり回転して、遠くからでも目に入るようにする */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<URotatingMovementComponent> Spinner;
 
 private:
 	UFUNCTION()

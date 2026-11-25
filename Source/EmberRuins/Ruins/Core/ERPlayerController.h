@@ -9,6 +9,7 @@
 
 class UERHudWidget;
 class UERResultWidget;
+class UUserWidget;
 
 UCLASS()
 class AERPlayerController : public AEmberRuinsPlayerController
@@ -35,8 +36,21 @@ protected:
 
 	virtual void BeginPlay() override;
 	virtual void OnPossess(APawn* InPawn) override;
+	virtual void PlayerTick(float DeltaTime) override;
 
 private:
+	void ShowTitle();
+	void StartCollapseEffects();
+
+	UFUNCTION()
+	void HandleTitleStart();
+
+	/** 崩壊中の画面揺れ */
+	bool bCollapseShake = false;
+
+	UPROPERTY()
+	TObjectPtr<UUserWidget> TitleWidget;
+
 	void EnsureHud();
 	void BindHudToPawn();
 	void ShowResult(TSubclassOf<UERResultWidget> WidgetClass);
