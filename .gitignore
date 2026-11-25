@@ -1,0 +1,25 @@
+# Unreal Engine
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+.idea/
+.vscode/
+*.sln
+*.slnx
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+*.pdb
+*.xcodeproj
+*.xcworkspace
+.vsconfig
+
+# Local MCP / AI tool config (not part of submission)
+.mcp.json
+.claude/
+.specify/

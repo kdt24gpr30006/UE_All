@@ -1,0 +1,52 @@
+// EmberRuins - プレイヤーコントローラー（HUD と結果画面の管理）
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "EmberRuinsPlayerController.h"
+#include "Ruins/Core/ERTypes.h"
+#include "ERPlayerController.generated.h"
+
+class UERHudWidget;
+class UERResultWidget;
+
+UCLASS()
+class AERPlayerController : public AEmberRuinsPlayerController
+{
+	GENERATED_BODY()
+
+public:
+	/** HUD にメッセージを表示する */
+	UFUNCTION(BlueprintCallable, Category = "UI")
+	void ShowMessage(const FText& Message, float Duration = 2.5f);
+
+protected:
+	/** HUD のクラス（WBP_Hud を設定する） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "UI")
+	TSubclassOf<UERHudWidget> HudClass;
+
+	/** ゲームオーバー画面のクラス */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "UI")
+	TSubclassOf<UERResultWidget> GameOverClass;
+
+	/** クリア画面のクラス */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "UI")
+	TSubclassOf<UERResultWidget> ClearClass;
+
+	virtual void BeginPlay() override;
+	virtual void OnPossess(APawn* InPawn) override;
+
+private:
+	void EnsureHud();
+	void BindHudToPawn();
+	void ShowResult(TSubclassOf<UERResultWidget> WidgetClass);
+
+	UFUNCTION()
+	void HandlePhaseChanged(EERGamePhase NewPhase);
+
+	UPROPERTY()
+	TObjectPtr<UERHudWidget> Hud;
+
+	UPROPERTY()
+	TObjectPtr<UERResultWidget> ResultWidget;
+};
