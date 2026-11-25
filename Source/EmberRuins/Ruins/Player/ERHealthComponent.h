@@ -37,6 +37,9 @@ public:
 	float GetCurrentHp() const { return CurrentHp; }
 
 	UFUNCTION(BlueprintPure, Category = "Health")
+	float GetMaxHp() const { return MaxHp; }
+
+	UFUNCTION(BlueprintPure, Category = "Health")
 	float GetHpRatio() const { return MaxHp > 0.f ? CurrentHp / MaxHp : 0.f; }
 
 	UFUNCTION(BlueprintPure, Category = "Health")

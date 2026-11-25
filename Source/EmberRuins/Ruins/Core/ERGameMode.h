@@ -44,7 +44,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Phase")
 	bool HasTreasure() const { return bTreasureTaken; }
 
-	/** 進行状況を初期化し、現在のレベルを読み込み直して最初から始める */
+	/**
+	 * 現在のレベルを読み込み直して再開する。
+	 * クリア後は新規開始（セーブを削除）、死亡後は最後の灯火から（無ければ最初から）。
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Phase")
 	void RestartGame();
 

@@ -40,10 +40,18 @@ void AERGameMode::NotifyTreasureTaken()
 
 void AERGameMode::RestartGame()
 {
-	// セーブ/ロード（M3）を入れるまでは、最初からやり直す
 	if (UERGameInstance* Progress = Cast<UERGameInstance>(GetGameInstance()))
 	{
-		Progress->ResetProgress();
+		if (Phase == EERGamePhase::Cleared)
+		{
+			// クリア後は新規開始
+			Progress->DeleteSave();
+		}
+		else
+		{
+			// 死亡後は最後の灯火から（セーブが無ければ最初から）
+			Progress->LoadProgress();
+		}
 	}
 
 	UGameplayStatics::SetGamePaused(this, false);

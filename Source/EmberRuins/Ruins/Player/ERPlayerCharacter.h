@@ -38,6 +38,10 @@ public:
 	UFUNCTION(Exec)
 	void ERSetHp(float NewHp);
 
+	/** テスト用: セーブを削除して新規扱いにする（コンソールで ERDeleteSave） */
+	UFUNCTION(Exec)
+	void ERDeleteSave();
+
 	/** 死亡した時に呼ばれる（見た目の演出用） */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Events")
 	void OnDiedBP();

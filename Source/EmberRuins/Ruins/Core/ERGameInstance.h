@@ -9,7 +9,7 @@
 
 /**
  * レベルの再読み込みをまたいで進行状況（鍵、遺物、開けた扉など）を保持する。
- * セーブ/ロードは M3 で追加する。
+ * セーブ/ロード（スロット EmberRuinsSlot）も担当する。
  */
 UCLASS()
 class UERGameInstance : public UGameInstance
@@ -17,6 +17,11 @@ class UERGameInstance : public UGameInstance
 	GENERATED_BODY()
 
 public:
+	virtual void Init() override;
+
+	/** セーブスロット名 */
+	static const FString SaveSlotName;
+
 	/** 所持している鍵 */
 	UPROPERTY(BlueprintReadOnly, Category = "Progress")
 	TSet<EERKeyType> OwnedKeys;
@@ -40,4 +45,24 @@ public:
 	/** 進行状況を初期化する（新規開始） */
 	UFUNCTION(BlueprintCallable, Category = "Progress")
 	void ResetProgress();
+
+	/** 現在の進行状況とプレイヤーの状態を保存する。成功したら true */
+	bool SaveProgress(const class AERPlayerCharacter* Player, FName SavePointId);
+
+	/** セーブを読み込んで進行状況に反映する。無い、または壊れている場合は新規扱いにして false */
+	bool LoadProgress();
+
+	/** セーブを削除して新規扱いにする */
+	void DeleteSave();
+
+	/** 読み込んだ位置と体力を、プレイヤーへ適用する分が残っているか */
+	bool HasPendingRestore() const { return bPendingRestore; }
+
+	/** 適用待ちの位置と体力を取り出す（取り出すと適用待ちは解除される） */
+	bool ConsumePendingRestore(FTransform& OutTransform, float& OutHp);
+
+private:
+	FTransform SavedTransform;
+	float SavedHp = 100.f;
+	bool bPendingRestore = false;
 };
