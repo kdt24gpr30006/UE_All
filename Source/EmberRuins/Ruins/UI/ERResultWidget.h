@@ -27,4 +27,7 @@ protected:
 private:
 	UFUNCTION()
 	void HandleRestartClicked();
+
+	UFUNCTION()
+	void HandleTitleClicked();
 };
