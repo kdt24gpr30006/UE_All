@@ -2,6 +2,8 @@
 
 #include "Ruins/Gimmicks/ERDoor.h"
 #include "Ruins/Core/ERGameInstance.h"
+#include "Ruins/Core/ERPlayerController.h"
+#include "Kismet/GameplayStatics.h"
 #include "Ruins/Player/ERPlayerCharacter.h"
 #include "Ruins/Player/ERInventoryComponent.h"
 #include "Components/BoxComponent.h"
@@ -85,6 +87,13 @@ void AERDoor::Open()
 	}
 
 	SetActorTickEnabled(true);
+
+	// 扉が動く間、画面を少し揺らす
+	if (AERPlayerController* Controller = Cast<AERPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+	{
+		Controller->StartShake(0.8f, 0.3f);
+	}
+
 	OnOpenedBP();
 }
 

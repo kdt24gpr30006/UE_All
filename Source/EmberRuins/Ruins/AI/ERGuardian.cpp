@@ -4,6 +4,9 @@
 #include "Ruins/AI/ERGuardianController.h"
 #include "Ruins/Player/ERPlayerCharacter.h"
 #include "Ruins/Player/ERHealthComponent.h"
+#include "Ruins/Core/ERPlayerController.h"
+#include "Components/PointLightComponent.h"
+#include "TimerManager.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -19,11 +22,37 @@ AERGuardian::AERGuardian()
 	GetCharacterMovement()->bOrientRotationToMovement = true;
 	GetCharacterMovement()->RotationRate = FRotator(0.f, 360.f, 0.f);
 	GetCharacterMovement()->MaxWalkSpeed = PatrolSpeed;
+
+	EyeLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("EyeLight"));
+	EyeLight->SetupAttachment(GetCapsuleComponent());
+	EyeLight->SetRelativeLocation(FVector(30.f, 0.f, 60.f));
+	EyeLight->SetLightColor(FLinearColor(1.f, 0.1f, 0.05f));
+	EyeLight->SetIntensity(1500.f);
+	EyeLight->SetAttenuationRadius(450.f);
+	EyeLight->SetCastShadows(false);
+	EyeLight->SetVisibility(false);
 }
 
 void AERGuardian::SetChasing(bool bChasing)
 {
 	GetCharacterMovement()->MaxWalkSpeed = bChasing ? ChaseSpeed : PatrolSpeed;
+	EyeLight->SetVisibility(bChasing);
+
+	if (bChasing && !bWasChasing)
+	{
+		// 見つかった瞬間: 一瞬だけ時間を遅くし（ヒットストップ）、画面を揺らす
+		UGameplayStatics::SetGlobalTimeDilation(this, 0.1f);
+		GetWorldTimerManager().SetTimer(HitStopTimer, [this]()
+		{
+			UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+		}, 0.015f, false);
+
+		if (AERPlayerController* PlayerCtrl = Cast<AERPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+		{
+			PlayerCtrl->StartShake(0.35f, 0.35f);
+		}
+	}
+	bWasChasing = bChasing;
 }
 
 void AERGuardian::Tick(float DeltaSeconds)

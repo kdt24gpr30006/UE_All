@@ -62,6 +62,13 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+protected:
+	/** 追跡中だけ赤く光る目 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<class UPointLightComponent> EyeLight;
+
 private:
+	bool bWasChasing = false;
+	FTimerHandle HitStopTimer;
 	float NextContactTime = 0.f;
 };

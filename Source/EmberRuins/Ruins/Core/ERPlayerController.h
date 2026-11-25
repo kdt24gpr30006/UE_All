@@ -21,6 +21,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void ShowMessage(const FText& Message, float Duration = 2.5f);
 
+	/** 画面を短時間揺らす（扉が開いた時、守護者に見つかった時など） */
+	UFUNCTION(BlueprintCallable, Category = "Effects")
+	void StartShake(float Duration, float Strength);
+
 protected:
 	/** HUD のクラス（WBP_Hud を設定する） */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "UI")
@@ -47,6 +51,10 @@ private:
 
 	/** 崩壊中の画面揺れ */
 	bool bCollapseShake = false;
+
+	/** 一時的な画面揺れ */
+	float ShakeTimeLeft = 0.f;
+	float ShakeStrength = 0.f;
 
 	UPROPERTY()
 	TObjectPtr<UUserWidget> TitleWidget;

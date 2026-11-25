@@ -75,12 +75,25 @@ void AERPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
 
-	if (bCollapseShake)
+	float Strength = bCollapseShake ? 0.25f : 0.f;
+	if (ShakeTimeLeft > 0.f)
 	{
-		// 崩壊中は、視点を細かく揺らす（平均はゼロなので向きはずれない）
-		AddPitchInput(FMath::FRandRange(-0.25f, 0.25f));
-		AddYawInput(FMath::FRandRange(-0.25f, 0.25f));
+		ShakeTimeLeft -= DeltaTime;
+		Strength = FMath::Max(Strength, ShakeStrength);
 	}
+
+	if (Strength > 0.f)
+	{
+		// 視点を細かく揺らす（平均はゼロなので向きはずれない）
+		AddPitchInput(FMath::FRandRange(-Strength, Strength));
+		AddYawInput(FMath::FRandRange(-Strength, Strength));
+	}
+}
+
+void AERPlayerController::StartShake(float Duration, float Strength)
+{
+	ShakeTimeLeft = FMath::Max(ShakeTimeLeft, Duration);
+	ShakeStrength = FMath::Max(Strength, 0.f);
 }
 
 void AERPlayerController::StartCollapseEffects()
