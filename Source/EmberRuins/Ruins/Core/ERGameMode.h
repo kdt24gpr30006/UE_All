@@ -21,6 +21,7 @@ public:
 	AERGameMode();
 
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void BeginPlay() override;
 
 	/** 崩壊開始から時間切れまでの秒数 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Phase", meta = (ClampMin = "1"))
@@ -64,6 +65,14 @@ public:
 	void RestartGame();
 
 private:
+	/**
+	 * 崩壊で帰り道を変える（アクタのタグで指定）。
+	 *   ERCollapseBlock: 崩壊後に現れて道を塞ぐ（最初は隠れている）
+	 *   ERCollapseOpen : 崩壊後に消えて近道ができる
+	 *   ERAmbush       : 崩壊後に、この位置へ守護者が 1 体増える
+	 */
+	void ApplyCollapseChanges();
+
 	float FpsTime = 0.f;
 	int32 FpsFrames = 0;
 	float FpsMaxDelta = 0.f;

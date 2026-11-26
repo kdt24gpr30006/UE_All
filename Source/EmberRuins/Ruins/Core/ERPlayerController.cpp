@@ -119,7 +119,7 @@ void AERPlayerController::StartCollapseEffects()
 				FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, false);
 		}
 	}
-	ShowMessage(FText::FromString(TEXT("遺跡が崩れ始めた！ 入口へ急げ")), 4.f);
+	ShowMessage(FText::FromString(TEXT("遺跡が崩れ始めた！ 道が変わっている。入口へ急げ")), 5.f);
 
 	// 光を赤く変える
 	for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
@@ -128,7 +128,10 @@ void AERPlayerController::StartCollapseEffects()
 	}
 	for (TActorIterator<APointLight> It(GetWorld()); It; ++It)
 	{
-		It->GetLightComponent()->SetLightColor(FLinearColor(1.f, 0.3f, 0.15f));
+		if (!It->ActorHasTag(TEXT("ERKeepColor")))
+		{
+			It->GetLightComponent()->SetLightColor(FLinearColor(1.f, 0.3f, 0.15f));
+		}
 	}
 }
 

@@ -5,6 +5,9 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Ruins/Core/ERTypes.h"
+class UStaticMeshComponent;
+class UMaterialInstanceDynamic;
+
 #include "ERGuardian.generated.h"
 
 /**
@@ -63,11 +66,34 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 protected:
+	virtual void BeginPlay() override;
+
+	/** 石像兵の見た目（基本形の組み合わせ）。歩行アニメは Tick で手足の角度を動かして付ける */
+	UPROPERTY()
+	TObjectPtr<USceneComponent> Rig;
+	UPROPERTY()
+	TObjectPtr<USceneComponent> LegL;
+	UPROPERTY()
+	TObjectPtr<USceneComponent> LegR;
+	UPROPERTY()
+	TObjectPtr<USceneComponent> ArmL;
+	UPROPERTY()
+	TObjectPtr<USceneComponent> ArmR;
+	UPROPERTY()
+	TObjectPtr<USceneComponent> Head;
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> EyeParts;
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> EyeMids;
+
 	/** 追跡中だけ赤く光る目 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<class UPointLightComponent> EyeLight;
 
 private:
+	void AnimateBody(float DeltaSeconds);
+
+	float WalkPhase = 0.f;
 	bool bWasChasing = false;
 	float NextContactTime = 0.f;
 };

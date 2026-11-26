@@ -4,10 +4,67 @@
 #include "Ruins/Core/ERGameInstance.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Ruins/AI/ERGuardian.h"
 
 AERGameMode::AERGameMode()
 {
 	PrimaryActorTick.bCanEverTick = true;
+}
+
+void AERGameMode::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// 崩壊後に現れる障害物は、最初は隠しておく
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (It->ActorHasTag(TEXT("ERCollapseBlock")))
+		{
+			It->SetActorHiddenInGame(true);
+			It->SetActorEnableCollision(false);
+		}
+	}
+}
+
+void AERGameMode::ApplyCollapseChanges()
+{
+	const AERGuardian* Template = nullptr;
+	for (TActorIterator<AERGuardian> It(GetWorld()); It; ++It)
+	{
+		Template = *It;
+		break;
+	}
+
+	TArray<AActor*> Ambush;
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (It->ActorHasTag(TEXT("ERCollapseBlock")))
+		{
+			It->SetActorHiddenInGame(false);
+			It->SetActorEnableCollision(true);
+		}
+		else if (It->ActorHasTag(TEXT("ERCollapseOpen")))
+		{
+			It->SetActorHiddenInGame(true);
+			It->SetActorEnableCollision(false);
+		}
+		else if (It->ActorHasTag(TEXT("ERAmbush")))
+		{
+			Ambush.Add(*It);
+		}
+	}
+
+	if (!Template)
+	{
+		return;
+	}
+	for (AActor* Point : Ambush)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+		GetWorld()->SpawnActor<AERGuardian>(Template->GetClass(), Point->GetActorLocation() + FVector(0.f, 0.f, 100.f), Point->GetActorRotation(), Params);
+	}
 }
 
 void AERGameMode::Tick(float DeltaSeconds)
@@ -70,6 +127,7 @@ void AERGameMode::NotifyTreasureTaken()
 
 	bTreasureTaken = true;
 	CollapseRemaining = CollapseDuration;
+	ApplyCollapseChanges();
 	SetPhase(EERGamePhase::Collapsing);
 }
 

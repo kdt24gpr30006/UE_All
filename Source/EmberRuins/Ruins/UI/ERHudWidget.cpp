@@ -50,9 +50,14 @@ void UERHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		// 目的を常に表示する（何をするゲームか分かるように）
 		const int32 Relics = BoundPlayer ? BoundPlayer->GetInventory()->GetRelicCount() : 0;
-		const FString Objective = Relics < 3
+		const bool bNoKeys = BoundPlayer && BoundPlayer->GetInventory()->GetOwnedKeys().Num() == 0;
+		FString Objective = Relics < 3
 			? FString::Printf(TEXT("目的: 遺物を集めて宝箱を開けよ（%d / 3）"), Relics)
 			: FString(TEXT("目的: 奥の宝箱を開けよ"));
+		if (bNoKeys && Relics == 0)
+		{
+			Objective += TEXT("\n扉を開ける鍵を探せ（光の柱が目印）");
+		}
 		TimerText->SetText(FText::FromString(Objective));
 	}
 }
