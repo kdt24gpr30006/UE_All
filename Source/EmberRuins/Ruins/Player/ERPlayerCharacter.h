@@ -120,14 +120,15 @@ private:
 	void UpdateFootsteps(float DeltaSeconds, bool bWalking);
 	void PlayFootstep();
 	FName FootBones[2] = { TEXT("foot_l"), TEXT("foot_r") };
-	float FootRestHeight[2] = { 0.f, 0.f };
+	float FootMin[2] = { 0.f, 0.f };
+	float FootMax[2] = { 0.f, 0.f };
+	bool bFootRangeReset = true;
+	double LastAnyStepTime = 0.0;
 	bool bFootDown[2] = { true, true };
 	double LastStepTime[2] = { 0.0, 0.0 };
 	bool bFootBonesValid = false;
 	int32 LastFootstepIndex = -1;
-	/** 足首が立ち姿の高さからこれ以上上がったら「持ち上げた」、これ以内に戻ったら「着いた」とみなす */
-	static constexpr float FootLiftHeight = 12.f;
-	static constexpr float FootPlantHeight = 6.f;
+
 
 	void UpdateMoveSpeed();
 	void UpdateSprint(float DeltaSeconds);

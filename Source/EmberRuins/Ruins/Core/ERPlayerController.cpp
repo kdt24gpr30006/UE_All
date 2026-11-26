@@ -12,6 +12,8 @@
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Kismet/GameplayStatics.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundWave.h"
 #include "EngineUtils.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/PointLight.h"
@@ -108,7 +110,15 @@ void AERPlayerController::StartShake(float Duration, float Strength)
 void AERPlayerController::StartCollapseEffects()
 {
 	bCollapseShake = true;
-	ERSfx::Play(this, TEXT("SW_Collapse"));
+	// 崩壊の音は、ゲームが終わるまでループさせる
+	if (!CollapseAudio)
+	{
+		if (USoundWave* Wave = LoadObject<USoundWave>(nullptr, TEXT("/Game/EmberRuins/Audio/SW_Collapse.SW_Collapse")))
+		{
+			Wave->bLooping = true;
+			CollapseAudio = UGameplayStatics::SpawnSound2D(this, Wave, 0.8f);
+		}
+	}
 
 	if (GetPawn() && !CollapseFx)
 	{
@@ -186,6 +196,11 @@ void AERPlayerController::HandlePhaseChanged(EERGamePhase NewPhase)
 	}
 
 	bCollapseShake = false;
+	if (CollapseAudio)
+	{
+		CollapseAudio->FadeOut(0.6f, 0.f);
+		CollapseAudio = nullptr;
+	}
 	if (CollapseFx)
 	{
 		CollapseFx->DestroyComponent();

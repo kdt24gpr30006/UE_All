@@ -63,6 +63,10 @@ private:
 	UPROPERTY()
 	TObjectPtr<class UNiagaraComponent> CollapseFx;
 
+	/** 崩壊中ずっと鳴らすループ音 */
+	UPROPERTY()
+	TObjectPtr<class UAudioComponent> CollapseAudio;
+
 	void EnsureHud();
 	void BindHudToPawn();
 	void ShowResult(TSubclassOf<UERResultWidget> WidgetClass);

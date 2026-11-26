@@ -50,13 +50,6 @@ void AERPlayerCharacter::BeginPlay()
 	LoadSteps(WaterFootstepSounds, TEXT("SW_WaterStep_"));
 
 	bFootBonesValid = GetMesh()->GetBoneIndex(FootBones[0]) != INDEX_NONE && GetMesh()->GetBoneIndex(FootBones[1]) != INDEX_NONE;
-	if (bFootBonesValid)
-	{
-		for (int32 Foot = 0; Foot < 2; ++Foot)
-		{
-			FootRestHeight[Foot] = GetMesh()->GetBoneLocation(FootBones[Foot], EBoneSpaces::WorldSpace).Z - GetMesh()->GetComponentLocation().Z;
-		}
-	}
 
 	Health->OnDeath.AddDynamic(this, &AERPlayerCharacter::HandleDeath);
 
@@ -240,6 +233,7 @@ void AERPlayerCharacter::PlayFootstep()
 		Index = (Index + 1 + FMath::RandRange(0, Sounds.Num() - 2)) % Sounds.Num();
 	}
 	LastFootstepIndex = Index;
+	LastAnyStepTime = GetWorld()->GetTimeSeconds();
 
 	const float Volume = (bSprinting ? SprintFootstepVolume : 1.f) * FMath::FRandRange(0.9f, 1.05f);
 	UGameplayStatics::PlaySoundAtLocation(this, Sounds[Index], GetActorLocation() - FVector(0.f, 0.f, 80.f), Volume);
@@ -252,14 +246,8 @@ void AERPlayerCharacter::UpdateFootsteps(float DeltaSeconds, bool bWalking)
 		FootstepTimer = 0.f;
 		// 止まっている間は「着地済み」にしておき、歩き出しの 1 歩目を正しく数える
 		bFootDown[0] = bFootDown[1] = true;
-		if (bFootBonesValid && GetCharacterMovement()->IsMovingOnGround())
-		{
-			// 立っている時の足首の高さを覚え直す（着地判定の基準）
-			for (int32 Foot = 0; Foot < 2; ++Foot)
-			{
-				FootRestHeight[Foot] = GetMesh()->GetBoneLocation(FootBones[Foot], EBoneSpaces::WorldSpace).Z - GetMesh()->GetComponentLocation().Z;
-			}
-		}
+		bFootRangeReset = true;
+		LastAnyStepTime = GetWorld()->GetTimeSeconds();
 		return;
 	}
 
@@ -282,20 +270,41 @@ void AERPlayerCharacter::UpdateFootsteps(float DeltaSeconds, bool bWalking)
 	for (int32 Foot = 0; Foot < 2; ++Foot)
 	{
 		const float Height = SkelMesh->GetBoneLocation(FootBones[Foot], EBoneSpaces::WorldSpace).Z - FloorZ;
+		if (bFootRangeReset)
+		{
+			FootMin[Foot] = FootMax[Foot] = Height;
+			bFootDown[Foot] = true;
+		}
+		// 直近の足首の高さの最小・最大を追う（歩く速さが変わっても追従する）
+		FootMin[Foot] = FMath::Min(Height, FootMin[Foot] + 8.f * DeltaSeconds);
+		FootMax[Foot] = FMath::Max(Height, FootMax[Foot] - 8.f * DeltaSeconds);
+		const float Range = FootMax[Foot] - FootMin[Foot];
+		if (Range < 4.f)
+		{
+			continue;
+		}
+
 		if (bFootDown[Foot])
 		{
-			if (Height > FootRestHeight[Foot] + FootLiftHeight)
+			if (Height > FootMin[Foot] + Range * 0.6f)
 			{
 				bFootDown[Foot] = false;
 			}
 		}
-		else if (Height < FootRestHeight[Foot] + FootPlantHeight && Now - LastStepTime[Foot] > 0.12)
+		else if (Height < FootMin[Foot] + Range * 0.25f && Now - LastStepTime[Foot] > 0.12)
 		{
 			bFootDown[Foot] = true;
 			LastStepTime[Foot] = Now;
-			UE_LOG(LogTemp, Verbose, TEXT("ERFootstep foot=%d h=%.1f rest=%.1f"), Foot, Height, FootRestHeight[Foot]);
+			UE_LOG(LogTemp, Verbose, TEXT("ERFootstep foot=%d h=%.1f range=%.1f"), Foot, Height, Range);
 			PlayFootstep();
 		}
+	}
+	bFootRangeReset = false;
+
+	// 検出に失敗しても足音が途切れないように、長く鳴っていなければ補う
+	if (Now - LastAnyStepTime > 0.9)
+	{
+		PlayFootstep();
 	}
 }
 
