@@ -1,6 +1,7 @@
 // EmberRuins - 灯火
 
 #include "Ruins/Gimmicks/ERSavePoint.h"
+#include "Ruins/Core/ERSfx.h"
 #include "Ruins/Core/ERGameInstance.h"
 #include "Ruins/Core/ERGameMode.h"
 #include "Ruins/Player/ERPlayerCharacter.h"
@@ -104,6 +105,7 @@ void AERSavePoint::HandleBeginOverlap(UPrimitiveComponent* OverlappedComponent, 
 	{
 		SetLit(false);
 		Player->ShowMessage(FText::FromString(TEXT("灯火が灯った（保存しました）")));
+		ERSfx::Play(this, TEXT("SW_Lamp"));
 	}
 	else
 	{

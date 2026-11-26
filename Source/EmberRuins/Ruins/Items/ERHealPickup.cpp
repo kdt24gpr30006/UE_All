@@ -1,6 +1,7 @@
 // EmberRuins - 聖水の壺
 
 #include "Ruins/Items/ERHealPickup.h"
+#include "Ruins/Core/ERSfx.h"
 #include "Ruins/Core/ERGameInstance.h"
 #include "Ruins/Player/ERPlayerCharacter.h"
 #include "Ruins/Player/ERHealthComponent.h"
@@ -41,6 +42,7 @@ bool AERHealPickup::TryCollect(AERPlayerCharacter* Player)
 	}
 
 	Player->ShowMessage(FText::FromString(TEXT("聖水で体力が回復した")));
+	ERSfx::Play(this, TEXT("SW_Heal"));
 	return true;
 }
 

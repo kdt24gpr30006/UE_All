@@ -1,11 +1,16 @@
 // EmberRuins - 扉
 
 #include "Ruins/Gimmicks/ERDoor.h"
+#include "Ruins/Core/ERSfx.h"
 #include "Ruins/Core/ERGameInstance.h"
 #include "Ruins/Core/ERPlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Ruins/Player/ERPlayerCharacter.h"
 #include "Ruins/Player/ERInventoryComponent.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
+#include "TimerManager.h"
 #include "Components/BoxComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -92,6 +97,19 @@ void AERDoor::Open()
 	if (AERPlayerController* Controller = Cast<AERPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
 	{
 		Controller->StartShake(0.8f, 0.3f);
+		ERSfx::Play(this, TEXT("SW_Door"));
+
+		// 扉の根元から埃を舞い上げる（0.8 秒で止める）
+		if (UNiagaraSystem* Dust = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/EmberRuins/FX/N_Dust.N_Dust")))
+		{
+			UNiagaraComponent* Fx = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+				this, Dust, GetActorLocation() + FVector(0.f, 100.f, 20.f));
+			if (Fx)
+			{
+				FTimerHandle Handle;
+				GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(Fx, [Fx]() { Fx->Deactivate(); }), 0.8f, false);
+			}
+		}
 	}
 
 	OnOpenedBP();

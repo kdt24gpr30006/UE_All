@@ -1,12 +1,16 @@
 // EmberRuins - プレイヤーコントローラー
 
 #include "Ruins/Core/ERPlayerController.h"
+#include "Ruins/Core/ERSfx.h"
 #include "Ruins/Core/ERGameMode.h"
 #include "Ruins/Player/ERPlayerCharacter.h"
 #include "Ruins/UI/ERHudWidget.h"
 #include "Ruins/UI/ERResultWidget.h"
 #include "Ruins/UI/ERTitleWidget.h"
 #include "Ruins/Core/ERGameInstance.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "EngineUtils.h"
 #include "Engine/DirectionalLight.h"
@@ -99,6 +103,17 @@ void AERPlayerController::StartShake(float Duration, float Strength)
 void AERPlayerController::StartCollapseEffects()
 {
 	bCollapseShake = true;
+	ERSfx::Play(this, TEXT("SW_Collapse"));
+
+	if (GetPawn() && !CollapseFx)
+	{
+		if (UNiagaraSystem* Debris = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/EmberRuins/FX/N_Collapse.N_Collapse")))
+		{
+			CollapseFx = UNiagaraFunctionLibrary::SpawnSystemAttached(
+				Debris, GetPawn()->GetRootComponent(), NAME_None, FVector(0.f, 0.f, 250.f),
+				FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, false);
+		}
+	}
 	ShowMessage(FText::FromString(TEXT("遺跡が崩れ始めた！ 入口へ急げ")), 4.f);
 
 	// 光を赤く変える
@@ -163,6 +178,11 @@ void AERPlayerController::HandlePhaseChanged(EERGamePhase NewPhase)
 	}
 
 	bCollapseShake = false;
+	if (CollapseFx)
+	{
+		CollapseFx->DestroyComponent();
+		CollapseFx = nullptr;
+	}
 
 	if (NewPhase == EERGamePhase::GameOver)
 	{

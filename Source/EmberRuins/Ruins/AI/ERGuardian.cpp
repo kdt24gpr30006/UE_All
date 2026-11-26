@@ -1,6 +1,7 @@
 // EmberRuins - 守護者
 
 #include "Ruins/AI/ERGuardian.h"
+#include "Ruins/Core/ERSfx.h"
 #include "Ruins/AI/ERGuardianController.h"
 #include "Ruins/Player/ERPlayerCharacter.h"
 #include "Ruins/Player/ERHealthComponent.h"
@@ -50,6 +51,7 @@ void AERGuardian::SetChasing(bool bChasing)
 		if (AERPlayerController* PlayerCtrl = Cast<AERPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
 		{
 			PlayerCtrl->StartShake(0.35f, 0.35f);
+			ERSfx::Play(this, TEXT("SW_Alert"));
 		}
 	}
 	bWasChasing = bChasing;

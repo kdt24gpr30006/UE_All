@@ -1,6 +1,7 @@
 // EmberRuins - 宝
 
 #include "Ruins/Items/ERTreasure.h"
+#include "Ruins/Core/ERSfx.h"
 #include "Ruins/Core/ERGameMode.h"
 #include "Ruins/Player/ERPlayerCharacter.h"
 #include "Ruins/Player/ERInventoryComponent.h"
@@ -22,5 +23,6 @@ bool AERTreasure::TryCollect(AERPlayerCharacter* Player)
 	}
 
 	Player->ShowMessage(FText::FromString(TEXT("宝を手に入れた！ 入口へ戻れ")), 4.f);
+	ERSfx::Play(this, TEXT("SW_Relic"), 1.2f);
 	return true;
 }

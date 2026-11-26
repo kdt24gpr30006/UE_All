@@ -59,6 +59,10 @@ private:
 	UPROPERTY()
 	TObjectPtr<UUserWidget> TitleWidget;
 
+	/** 崩壊中に降る砂煙と破片 */
+	UPROPERTY()
+	TObjectPtr<class UNiagaraComponent> CollapseFx;
+
 	void EnsureHud();
 	void BindHudToPawn();
 	void ShowResult(TSubclassOf<UERResultWidget> WidgetClass);
