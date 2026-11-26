@@ -34,6 +34,7 @@ public:
 	void OnHealthChangedBP(float CurrentHp, float MaxHp);
 
 protected:
+	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -50,6 +51,10 @@ protected:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> MessageText;
+
+	/** スタミナゲージ。ウィジェット BP に無ければ、体力ゲージの下にコードで作る */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UProgressBar> StaminaBar;
 
 private:
 	void ClearMessage();

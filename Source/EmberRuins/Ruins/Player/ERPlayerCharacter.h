@@ -55,6 +55,42 @@ public:
 
 	bool IsInWater() const { return WaterSources.Num() > 0; }
 
+	/** スタミナの割合 0..1（HUD 用） */
+	UFUNCTION(BlueprintPure, Category = "Sprint")
+	float GetStaminaPercent() const { return MaxStamina > 0.f ? Stamina / MaxStamina : 0.f; }
+
+	/** 息切れ中（回復するまで走れない） */
+	UFUNCTION(BlueprintPure, Category = "Sprint")
+	bool IsExhausted() const { return bExhausted; }
+
+	UFUNCTION(BlueprintPure, Category = "Sprint")
+	bool IsSprinting() const { return bSprinting; }
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sprint")
+	float MaxStamina = 100.f;
+
+	/** ダッシュ時の速度の倍率 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sprint", meta = (ClampMin = "1"))
+	float SprintSpeedMultiplier = 1.7f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sprint")
+	float StaminaDrainPerSecond = 28.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sprint")
+	float StaminaRegenPerSecond = 20.f;
+
+	/** 走るのをやめてから回復が始まるまでの秒数 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sprint")
+	float StaminaRegenDelay = 0.8f;
+
+	/** 息切れから復帰するスタミナの割合 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sprint", meta = (ClampMin = "0", ClampMax = "1"))
+	float ExhaustedResumeRatio = 0.3f;
+
+	/** 水中で体が沈んで見える深さ（見た目だけ） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Water")
+	float WaterSinkDepth = 30.f;
+
 	/** 足音（地面）。BP のデフォルトで音を設定する */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps")
 	TObjectPtr<USoundBase> FootstepSound;
@@ -75,6 +111,20 @@ private:
 	TMap<TWeakObjectPtr<const AActor>, float> WaterSources;
 	float BaseWalkSpeed = 0.f;
 	float FootstepTimer = 0.f;
+
+	void UpdateMoveSpeed();
+	void UpdateSprint(float DeltaSeconds);
+
+	float Stamina = 100.f;
+	bool bSprinting = false;
+	bool bExhausted = false;
+	float RegenWait = 0.f;
+	float WaterMult = 1.f;
+	float WaterSink = 0.f;
+	float SprintBlend = 0.f;
+	float BaseFOV = 0.f;
+	FVector MeshBaseLocation = FVector::ZeroVector;
+	FQuat MeshBaseRot = FQuat::Identity;
 
 	bool bEscaping = false;
 	FVector EscapeTarget = FVector::ZeroVector;

@@ -116,13 +116,39 @@ void AERGuardian::AnimateBody(float DeltaSeconds)
 	ArmR->SetRelativeRotation(FRotator(ArmBase + Swing * ArmAmp, 0.f, 0.f));
 
 	// 体の上下動と、見回すような頭の動き
-	Rig->SetRelativeLocation(FVector(0.f, 0.f, FMath::Abs(Swing) * (Speed > 5.f ? 5.f : 0.f) + FMath::Sin(WalkPhase * 0.5f) * 1.5f));
+	WaterSink = FMath::FInterpTo(WaterSink, WaterSources.Num() > 0 ? -WaterSinkDepth : 0.f, DeltaSeconds, 6.f);
+	Rig->SetRelativeLocation(FVector(0.f, 0.f, WaterSink + FMath::Abs(Swing) * (Speed > 5.f ? 5.f : 0.f) + FMath::Sin(WalkPhase * 0.5f) * 1.5f));
 	Head->SetRelativeRotation(FRotator(0.f, FMath::Sin(WalkPhase * 0.35f) * (bWasChasing ? 0.f : 25.f), 0.f));
+}
+
+void AERGuardian::ApplySpeed()
+{
+	GetCharacterMovement()->MaxWalkSpeed = (bChasingNow ? ChaseSpeed : PatrolSpeed) * WaterMult;
+}
+
+void AERGuardian::SetWaterSlow(const AActor* Source, float Multiplier)
+{
+	if (Multiplier < 1.f)
+	{
+		WaterSources.Add(Source, Multiplier);
+	}
+	else
+	{
+		WaterSources.Remove(Source);
+	}
+
+	WaterMult = 1.f;
+	for (const TPair<TWeakObjectPtr<const AActor>, float>& Pair : WaterSources)
+	{
+		WaterMult = FMath::Min(WaterMult, Pair.Value);
+	}
+	ApplySpeed();
 }
 
 void AERGuardian::SetChasing(bool bChasing)
 {
-	GetCharacterMovement()->MaxWalkSpeed = bChasing ? ChaseSpeed : PatrolSpeed;
+	bChasingNow = bChasing;
+	ApplySpeed();
 	EyeLight->SetVisibility(bChasing);
 	for (UMaterialInstanceDynamic* Mid : EyeMids)
 	{

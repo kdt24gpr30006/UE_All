@@ -20,6 +20,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Water", meta = (ClampMin = "0.1", ClampMax = "1"))
 	float SpeedMultiplier = 0.45f;
 
+	/** 水中での守護者の移動速度の倍率 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Water", meta = (ClampMin = "0.1", ClampMax = "1"))
+	float GuardianSpeedMultiplier = 0.65f;
+
 protected:
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -28,4 +32,5 @@ private:
 	TObjectPtr<UBoxComponent> Zone;
 
 	bool bPlayerInside = false;
+	TSet<TWeakObjectPtr<class AERGuardian>> GuardiansInside;
 };

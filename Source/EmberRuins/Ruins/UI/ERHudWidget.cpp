@@ -7,6 +7,9 @@
 #include "Ruins/Player/ERInventoryComponent.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Blueprint/WidgetTree.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
 
@@ -32,9 +35,57 @@ void UERHudWidget::BindToPlayer(AERPlayerCharacter* Player)
 	ShowMessage(FText::FromString(TEXT("遺跡の遺物を3つ集めて宝箱を開け、崩壊する前に入口から脱出せよ")), 7.f);
 }
 
+void UERHudWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+
+	if (StaminaBar || !WidgetTree)
+	{
+		return;
+	}
+
+	UCanvasPanel* Canvas = Cast<UCanvasPanel>(WidgetTree->RootWidget);
+	if (!Canvas)
+	{
+		return;
+	}
+
+	StaminaBar = WidgetTree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(), TEXT("StaminaBar"));
+	StaminaBar->SetPercent(1.f);
+	StaminaBar->SetFillColorAndOpacity(FLinearColor(0.55f, 0.85f, 0.3f));
+	UCanvasPanelSlot* BarSlot = Canvas->AddChildToCanvas(StaminaBar);
+
+	const UCanvasPanelSlot* HealthSlot = HealthBar ? Cast<UCanvasPanelSlot>(HealthBar->Slot) : nullptr;
+	if (HealthSlot)
+	{
+		// 体力ゲージのすぐ下に、同じ幅で置く
+		const FVector2D Pos = HealthSlot->GetPosition();
+		const FVector2D Size = HealthSlot->GetSize();
+		BarSlot->SetAnchors(HealthSlot->GetAnchors());
+		BarSlot->SetAlignment(HealthSlot->GetAlignment());
+		BarSlot->SetPosition(FVector2D(Pos.X, Pos.Y + Size.Y + 8.f));
+		BarSlot->SetSize(FVector2D(Size.X, 12.f));
+	}
+	else
+	{
+		BarSlot->SetAnchors(FAnchors(0.5f, 1.f));
+		BarSlot->SetAlignment(FVector2D(0.5f, 1.f));
+		BarSlot->SetPosition(FVector2D(0.f, -50.f));
+		BarSlot->SetSize(FVector2D(360.f, 12.f));
+	}
+}
+
 void UERHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	if (StaminaBar && BoundPlayer)
+	{
+		StaminaBar->SetPercent(BoundPlayer->GetStaminaPercent());
+		// 息切れ中は赤く、走っている間は明るく
+		StaminaBar->SetFillColorAndOpacity(BoundPlayer->IsExhausted() ? FLinearColor(0.9f, 0.25f, 0.15f)
+			: (BoundPlayer->IsSprinting() ? FLinearColor(0.8f, 1.f, 0.4f) : FLinearColor(0.55f, 0.85f, 0.3f)));
+	}
 
 	if (!TimerText)
 	{

@@ -60,6 +60,13 @@ public:
 	UFUNCTION(BlueprintImplementableEvent, Category = "Guardian")
 	void OnStateChangedBP(EERGuardianState NewState);
 
+	/** 水場から呼ばれる。Multiplier が 1 未満なら遅くし、1 で解除する */
+	void SetWaterSlow(const AActor* Source, float Multiplier);
+
+	/** 水中で体が沈んで見える深さ（見た目だけ） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian")
+	float WaterSinkDepth = 35.f;
+
 	/** 移動速度を状態に合わせて切り替える */
 	void SetChasing(bool bChasing);
 
@@ -93,6 +100,12 @@ protected:
 private:
 	void AnimateBody(float DeltaSeconds);
 
+	void ApplySpeed();
+
+	TMap<TWeakObjectPtr<const AActor>, float> WaterSources;
+	float WaterMult = 1.f;
+	float WaterSink = 0.f;
+	bool bChasingNow = false;
 	float WalkPhase = 0.f;
 	bool bWasChasing = false;
 	float NextContactTime = 0.f;

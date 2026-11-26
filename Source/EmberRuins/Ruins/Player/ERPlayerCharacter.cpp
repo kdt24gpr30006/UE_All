@@ -13,6 +13,8 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Camera/CameraComponent.h"
+#include "InputCoreTypes.h"
 #include "Sound/SoundBase.h"
 
 AERPlayerCharacter::AERPlayerCharacter()
@@ -27,6 +29,15 @@ void AERPlayerCharacter::BeginPlay()
 	Super::BeginPlay();
 
 	Health->OnDeath.AddDynamic(this, &AERPlayerCharacter::HandleDeath);
+
+	BaseWalkSpeed = GetCharacterMovement()->MaxWalkSpeed;
+	Stamina = MaxStamina;
+	MeshBaseLocation = GetMesh()->GetRelativeLocation();
+	MeshBaseRot = GetMesh()->GetRelativeRotation().Quaternion();
+	if (GetFollowCamera())
+	{
+		BaseFOV = GetFollowCamera()->FieldOfView;
+	}
 
 	// 読み込んだセーブがあれば、1 tick 待ってから位置と体力を復元する
 	GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]()
@@ -67,7 +78,62 @@ void AERPlayerCharacter::SetWaterSlow(const AActor* Source, float Multiplier)
 	{
 		Mult = FMath::Min(Mult, Pair.Value);
 	}
-	GetCharacterMovement()->MaxWalkSpeed = BaseWalkSpeed * Mult;
+	WaterMult = Mult;
+	UpdateMoveSpeed();
+}
+
+void AERPlayerCharacter::UpdateMoveSpeed()
+{
+	GetCharacterMovement()->MaxWalkSpeed = BaseWalkSpeed * WaterMult * (bSprinting ? SprintSpeedMultiplier : 1.f);
+}
+
+void AERPlayerCharacter::UpdateSprint(float DeltaSeconds)
+{
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+
+	// Shift で走る。スタミナを消費し、0 になると息切れして、ある程度回復するまで走れない
+	const bool bWantsSprint = PC && !bEscaping && !Health->IsDead()
+		&& (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift));
+	const bool bMoving = Move->IsMovingOnGround() && (Move->Velocity.SizeSquared2D() > 50.f * 50.f || GetLastMovementInputVector().SizeSquared() > 0.01f);
+	bSprinting = bWantsSprint && bMoving && !bExhausted && Stamina > 0.f;
+
+	if (bSprinting)
+	{
+		Stamina = FMath::Max(0.f, Stamina - StaminaDrainPerSecond * DeltaSeconds);
+		RegenWait = StaminaRegenDelay;
+		if (Stamina <= 0.f)
+		{
+			bExhausted = true;
+		}
+	}
+	else
+	{
+		RegenWait -= DeltaSeconds;
+		if (RegenWait <= 0.f)
+		{
+			Stamina = FMath::Min(MaxStamina, Stamina + StaminaRegenPerSecond * DeltaSeconds);
+		}
+		if (bExhausted && Stamina >= MaxStamina * ExhaustedResumeRatio)
+		{
+			bExhausted = false;
+		}
+	}
+	UpdateMoveSpeed();
+
+	// ダッシュの動き: 前傾し、走りのアニメを速く再生し、視野を広げる
+	SprintBlend = FMath::FInterpTo(SprintBlend, bSprinting ? 1.f : 0.f, DeltaSeconds, 8.f);
+	WaterSink = FMath::FInterpTo(WaterSink, IsInWater() ? -WaterSinkDepth : 0.f, DeltaSeconds, 6.f);
+	if (!bEscaping && !Health->IsDead())
+	{
+		GetMesh()->SetRelativeRotation(FRotator(-16.f * SprintBlend, 0.f, 0.f).Quaternion() * MeshBaseRot);
+		GetMesh()->SetRelativeLocation(MeshBaseLocation + FVector(0.f, 0.f, WaterSink));
+		GetMesh()->GlobalAnimRateScale = 1.f + 0.3f * SprintBlend;
+	}
+	if (GetFollowCamera() && BaseFOV > 0.f)
+	{
+		GetFollowCamera()->SetFieldOfView(BaseFOV + 12.f * SprintBlend);
+	}
 }
 
 void AERPlayerCharacter::StartEscapeSequence(const FVector& Target, float Duration)
@@ -121,6 +187,8 @@ void AERPlayerCharacter::Tick(float DeltaSeconds)
 		GetMesh()->SetRelativeScale3D(MeshBaseScale * (1.f - Alpha * Alpha));
 	}
 
+	UpdateSprint(DeltaSeconds);
+
 	// 地上を歩いている間だけ足音を鳴らす
 	const UCharacterMovementComponent* Move = GetCharacterMovement();
 	const bool bWalking = Move->IsMovingOnGround() && Move->Velocity.SizeSquared2D() > 40.f * 40.f && !Health->IsDead();
@@ -135,7 +203,7 @@ void AERPlayerCharacter::Tick(float DeltaSeconds)
 	if (FootstepTimer <= 0.f)
 	{
 		// 走る速さに応じて間隔を変える
-		const float SpeedRatio = BaseWalkSpeed > 0.f ? FMath::Clamp(Move->Velocity.Size2D() / BaseWalkSpeed, 0.4f, 1.f) : 1.f;
+		const float SpeedRatio = BaseWalkSpeed > 0.f ? FMath::Clamp(Move->Velocity.Size2D() / BaseWalkSpeed, 0.4f, 1.8f) : 1.f;
 		FootstepTimer = FootstepInterval / SpeedRatio * (bWater ? 1.4f : 1.f);
 		USoundBase* Sound = bWater && WaterFootstepSound ? WaterFootstepSound.Get() : FootstepSound.Get();
 		if (Sound)
