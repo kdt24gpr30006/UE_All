@@ -14,6 +14,18 @@ void AERGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	// 5 秒ごとに平均フレームレートをログへ出す（性能確認用）
+	FpsTime += DeltaSeconds;
+	++FpsFrames;
+	if (FpsTime >= 5.f)
+	{
+		UE_LOG(LogTemp, Log, TEXT("EmberRuins: FPS avg %.1f, longest frame %.1f ms"), FpsFrames / FpsTime, FpsMaxDelta * 1000.f);
+		FpsTime = 0.f;
+		FpsFrames = 0;
+		FpsMaxDelta = 0.f;
+	}
+	FpsMaxDelta = FMath::Max(FpsMaxDelta, DeltaSeconds);
+
 	if (Phase != EERGamePhase::Collapsing)
 	{
 		return;

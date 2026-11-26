@@ -64,6 +64,10 @@ public:
 	void RestartGame();
 
 private:
+	float FpsTime = 0.f;
+	int32 FpsFrames = 0;
+	float FpsMaxDelta = 0.f;
+
 	EERGamePhase Phase = EERGamePhase::Playing;
 	bool bTreasureTaken = false;
 	float CollapseRemaining = 90.f;
