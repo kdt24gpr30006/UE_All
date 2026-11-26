@@ -91,15 +91,19 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Water")
 	float WaterSinkDepth = 30.f;
 
-	/** 足音（地面）。BP のデフォルトで音を設定する */
+	/** 足音（地面）。足が着いた瞬間に、この中からランダムに 1 つ鳴らす。空なら /Game/EmberRuins/Audio の SW_FootStep_0〜 を読む */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps")
-	TObjectPtr<USoundBase> FootstepSound;
+	TArray<TObjectPtr<USoundBase>> FootstepSounds;
 
-	/** 足音（水場） */
+	/** 足音（水場）。空なら SW_WaterStep_0〜 を読む */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps")
-	TObjectPtr<USoundBase> WaterFootstepSound;
+	TArray<TObjectPtr<USoundBase>> WaterFootstepSounds;
 
-	/** 歩いている時の足音の間隔（秒）。水中は 1.4 倍 */
+	/** ダッシュ中の足音の音量倍率 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps", meta = (ClampMin = "0.1"))
+	float SprintFootstepVolume = 1.2f;
+
+	/** 足のボーンが見つからない時だけ使う、足音の間隔（秒） */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps", meta = (ClampMin = "0.1"))
 	float FootstepInterval = 0.42f;
 
@@ -111,6 +115,19 @@ private:
 	TMap<TWeakObjectPtr<const AActor>, float> WaterSources;
 	float BaseWalkSpeed = 0.f;
 	float FootstepTimer = 0.f;
+
+	/** 足が地面に着いた瞬間を、アニメのボーンの高さから検出する（0=左, 1=右） */
+	void UpdateFootsteps(float DeltaSeconds, bool bWalking);
+	void PlayFootstep();
+	FName FootBones[2] = { TEXT("foot_l"), TEXT("foot_r") };
+	float FootRestHeight[2] = { 0.f, 0.f };
+	bool bFootDown[2] = { true, true };
+	double LastStepTime[2] = { 0.0, 0.0 };
+	bool bFootBonesValid = false;
+	int32 LastFootstepIndex = -1;
+	/** 足首が立ち姿の高さからこれ以上上がったら「持ち上げた」、これ以内に戻ったら「着いた」とみなす */
+	static constexpr float FootLiftHeight = 12.f;
+	static constexpr float FootPlantHeight = 6.f;
 
 	void UpdateMoveSpeed();
 	void UpdateSprint(float DeltaSeconds);

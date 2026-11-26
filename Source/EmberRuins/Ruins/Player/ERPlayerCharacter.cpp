@@ -16,6 +16,7 @@
 #include "Camera/CameraComponent.h"
 #include "InputCoreTypes.h"
 #include "Sound/SoundBase.h"
+#include "Misc/PackageName.h"
 
 AERPlayerCharacter::AERPlayerCharacter()
 {
@@ -27,6 +28,35 @@ AERPlayerCharacter::AERPlayerCharacter()
 void AERPlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// 足音: 指定が無ければ SW_FootStep_0〜 / SW_WaterStep_0〜 を読む
+	auto LoadSteps = [](TArray<TObjectPtr<USoundBase>>& Out, const TCHAR* Prefix)
+	{
+		if (Out.Num() > 0)
+		{
+			return;
+		}
+		for (int32 i = 0; i < 16; ++i) // 連番が途切れたら終わり
+		{
+			const FString Path = FString::Printf(TEXT("/Game/EmberRuins/Audio/%s%d.%s%d"), Prefix, i, Prefix, i);
+			if (!FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/EmberRuins/Audio/%s%d"), Prefix, i)))
+			{
+				break;
+			}
+			Out.Add(LoadObject<USoundBase>(nullptr, *Path));
+		}
+	};
+	LoadSteps(FootstepSounds, TEXT("SW_FootStep_"));
+	LoadSteps(WaterFootstepSounds, TEXT("SW_WaterStep_"));
+
+	bFootBonesValid = GetMesh()->GetBoneIndex(FootBones[0]) != INDEX_NONE && GetMesh()->GetBoneIndex(FootBones[1]) != INDEX_NONE;
+	if (bFootBonesValid)
+	{
+		for (int32 Foot = 0; Foot < 2; ++Foot)
+		{
+			FootRestHeight[Foot] = GetMesh()->GetBoneLocation(FootBones[Foot], EBoneSpaces::WorldSpace).Z - GetMesh()->GetComponentLocation().Z;
+		}
+	}
 
 	Health->OnDeath.AddDynamic(this, &AERPlayerCharacter::HandleDeath);
 
@@ -192,23 +222,79 @@ void AERPlayerCharacter::Tick(float DeltaSeconds)
 	// 地上を歩いている間だけ足音を鳴らす
 	const UCharacterMovementComponent* Move = GetCharacterMovement();
 	const bool bWalking = Move->IsMovingOnGround() && Move->Velocity.SizeSquared2D() > 40.f * 40.f && !Health->IsDead();
-	if (!bWalking)
+	UpdateFootsteps(DeltaSeconds, bWalking);
+}
+
+void AERPlayerCharacter::PlayFootstep()
+{
+	TArray<TObjectPtr<USoundBase>>& Sounds = IsInWater() && WaterFootstepSounds.Num() > 0 ? WaterFootstepSounds : FootstepSounds;
+	if (Sounds.Num() == 0)
 	{
-		FootstepTimer = 0.f;
 		return;
 	}
 
-	const bool bWater = IsInWater();
-	FootstepTimer -= DeltaSeconds;
-	if (FootstepTimer <= 0.f)
+	// 同じ音が続かないように選ぶ
+	int32 Index = FMath::RandRange(0, Sounds.Num() - 1);
+	if (Sounds.Num() > 1 && Index == LastFootstepIndex)
 	{
-		// 走る速さに応じて間隔を変える
-		const float SpeedRatio = BaseWalkSpeed > 0.f ? FMath::Clamp(Move->Velocity.Size2D() / BaseWalkSpeed, 0.4f, 1.8f) : 1.f;
-		FootstepTimer = FootstepInterval / SpeedRatio * (bWater ? 1.4f : 1.f);
-		USoundBase* Sound = bWater && WaterFootstepSound ? WaterFootstepSound.Get() : FootstepSound.Get();
-		if (Sound)
+		Index = (Index + 1 + FMath::RandRange(0, Sounds.Num() - 2)) % Sounds.Num();
+	}
+	LastFootstepIndex = Index;
+
+	const float Volume = (bSprinting ? SprintFootstepVolume : 1.f) * FMath::FRandRange(0.9f, 1.05f);
+	UGameplayStatics::PlaySoundAtLocation(this, Sounds[Index], GetActorLocation() - FVector(0.f, 0.f, 80.f), Volume);
+}
+
+void AERPlayerCharacter::UpdateFootsteps(float DeltaSeconds, bool bWalking)
+{
+	if (!bWalking)
+	{
+		FootstepTimer = 0.f;
+		// 止まっている間は「着地済み」にしておき、歩き出しの 1 歩目を正しく数える
+		bFootDown[0] = bFootDown[1] = true;
+		if (bFootBonesValid && GetCharacterMovement()->IsMovingOnGround())
 		{
-			UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation() - FVector(0.f, 0.f, 80.f));
+			// 立っている時の足首の高さを覚え直す（着地判定の基準）
+			for (int32 Foot = 0; Foot < 2; ++Foot)
+			{
+				FootRestHeight[Foot] = GetMesh()->GetBoneLocation(FootBones[Foot], EBoneSpaces::WorldSpace).Z - GetMesh()->GetComponentLocation().Z;
+			}
+		}
+		return;
+	}
+
+	USkeletalMeshComponent* SkelMesh = GetMesh();
+	if (!bFootBonesValid)
+	{
+		// 足のボーンがない骨格なら、一定間隔で鳴らす
+		FootstepTimer -= DeltaSeconds;
+		if (FootstepTimer <= 0.f)
+		{
+			FootstepTimer = FootstepInterval * (IsInWater() ? 1.4f : 1.f);
+			PlayFootstep();
+		}
+		return;
+	}
+
+	// 足首が床に近づいた瞬間 = 足が着いた瞬間。左右それぞれで検出する
+	const double Now = GetWorld()->GetTimeSeconds();
+	const float FloorZ = SkelMesh->GetComponentLocation().Z;
+	for (int32 Foot = 0; Foot < 2; ++Foot)
+	{
+		const float Height = SkelMesh->GetBoneLocation(FootBones[Foot], EBoneSpaces::WorldSpace).Z - FloorZ;
+		if (bFootDown[Foot])
+		{
+			if (Height > FootRestHeight[Foot] + FootLiftHeight)
+			{
+				bFootDown[Foot] = false;
+			}
+		}
+		else if (Height < FootRestHeight[Foot] + FootPlantHeight && Now - LastStepTime[Foot] > 0.12)
+		{
+			bFootDown[Foot] = true;
+			LastStepTime[Foot] = Now;
+			UE_LOG(LogTemp, Verbose, TEXT("ERFootstep foot=%d h=%.1f rest=%.1f"), Foot, Height, FootRestHeight[Foot]);
+			PlayFootstep();
 		}
 	}
 }
