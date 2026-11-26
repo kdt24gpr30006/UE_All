@@ -28,6 +28,8 @@ void UERHudWidget::BindToPlayer(AERPlayerCharacter* Player)
 	// 現在の状態で表示を初期化する
 	HandleHealthChanged(Health->GetCurrentHp(), Health->MaxHp);
 	HandleInventoryChanged();
+
+	ShowMessage(FText::FromString(TEXT("遺跡の遺物を3つ集めて宝箱を開け、崩壊する前に入口から脱出せよ")), 7.f);
 }
 
 void UERHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -46,7 +48,12 @@ void UERHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	}
 	else if (GameMode && GameMode->HasTreasure() == false)
 	{
-		TimerText->SetText(FText::GetEmpty());
+		// 目的を常に表示する（何をするゲームか分かるように）
+		const int32 Relics = BoundPlayer ? BoundPlayer->GetInventory()->GetRelicCount() : 0;
+		const FString Objective = Relics < 3
+			? FString::Printf(TEXT("目的: 遺物を集めて宝箱を開けよ（%d / 3）"), Relics)
+			: FString(TEXT("目的: 奥の宝箱を開けよ"));
+		TimerText->SetText(FText::FromString(Objective));
 	}
 }
 

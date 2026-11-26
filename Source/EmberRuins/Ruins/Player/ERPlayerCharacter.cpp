@@ -11,9 +11,12 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
 
 AERPlayerCharacter::AERPlayerCharacter()
 {
+	PrimaryActorTick.bCanEverTick = true;
 	Health = CreateDefaultSubobject<UERHealthComponent>(TEXT("Health"));
 	Inventory = CreateDefaultSubobject<UERInventoryComponent>(TEXT("Inventory"));
 }
@@ -40,6 +43,58 @@ void AERPlayerCharacter::BeginPlay()
 			Health->SetCurrentHp(SavedHp);
 		}
 	}));
+}
+
+void AERPlayerCharacter::SetWaterSlow(const AActor* Source, float Multiplier)
+{
+	if (BaseWalkSpeed <= 0.f)
+	{
+		BaseWalkSpeed = GetCharacterMovement()->MaxWalkSpeed;
+	}
+
+	if (Multiplier < 1.f)
+	{
+		WaterSources.Add(Source, Multiplier);
+	}
+	else
+	{
+		WaterSources.Remove(Source);
+	}
+
+	float Mult = 1.f;
+	for (const TPair<TWeakObjectPtr<const AActor>, float>& Pair : WaterSources)
+	{
+		Mult = FMath::Min(Mult, Pair.Value);
+	}
+	GetCharacterMovement()->MaxWalkSpeed = BaseWalkSpeed * Mult;
+}
+
+void AERPlayerCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	// 地上を歩いている間だけ足音を鳴らす
+	const UCharacterMovementComponent* Move = GetCharacterMovement();
+	const bool bWalking = Move->IsMovingOnGround() && Move->Velocity.SizeSquared2D() > 40.f * 40.f && !Health->IsDead();
+	if (!bWalking)
+	{
+		FootstepTimer = 0.f;
+		return;
+	}
+
+	const bool bWater = IsInWater();
+	FootstepTimer -= DeltaSeconds;
+	if (FootstepTimer <= 0.f)
+	{
+		// 走る速さに応じて間隔を変える
+		const float SpeedRatio = BaseWalkSpeed > 0.f ? FMath::Clamp(Move->Velocity.Size2D() / BaseWalkSpeed, 0.4f, 1.f) : 1.f;
+		FootstepTimer = FootstepInterval / SpeedRatio * (bWater ? 1.4f : 1.f);
+		USoundBase* Sound = bWater && WaterFootstepSound ? WaterFootstepSound.Get() : FootstepSound.Get();
+		if (Sound)
+		{
+			UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation() - FVector(0.f, 0.f, 80.f));
+		}
+	}
 }
 
 void AERPlayerCharacter::ShowMessage(const FText& Message, float Duration)

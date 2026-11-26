@@ -8,6 +8,7 @@
 
 class UERHealthComponent;
 class UERInventoryComponent;
+class USoundBase;
 
 /**
  * 探索者。移動、視点、ジャンプは親クラスから継承し、体力と所持品を持つ。
@@ -46,10 +47,32 @@ public:
 	UFUNCTION(BlueprintImplementableEvent, Category = "Events")
 	void OnDiedBP();
 
+	/** 水場から呼ばれる。Multiplier が 1 未満なら遅くし、1 で解除する */
+	void SetWaterSlow(const AActor* Source, float Multiplier);
+
+	bool IsInWater() const { return WaterSources.Num() > 0; }
+
+	/** 足音（地面）。BP のデフォルトで音を設定する */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps")
+	TObjectPtr<USoundBase> FootstepSound;
+
+	/** 足音（水場） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps")
+	TObjectPtr<USoundBase> WaterFootstepSound;
+
+	/** 歩いている時の足音の間隔（秒）。水中は 1.4 倍 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footsteps", meta = (ClampMin = "0.1"))
+	float FootstepInterval = 0.42f;
+
 protected:
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
 
 private:
+	TMap<TWeakObjectPtr<const AActor>, float> WaterSources;
+	float BaseWalkSpeed = 0.f;
+	float FootstepTimer = 0.f;
+
 	UFUNCTION()
 	void HandleDeath();
 
