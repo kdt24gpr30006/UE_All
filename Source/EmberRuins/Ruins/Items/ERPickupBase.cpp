@@ -59,6 +59,13 @@ void AERPickupBase::BeginPlay()
 	const UERGameInstance* Progress = Cast<UERGameInstance>(GetGameInstance());
 	if (Progress && IsAlreadyCollected(Progress))
 	{
+		for (AActor* Linked : HideOnCollect)
+		{
+			if (Linked)
+			{
+				Linked->SetActorHiddenInGame(true);
+			}
+		}
 		Destroy();
 		return;
 	}
@@ -97,6 +104,13 @@ void AERPickupBase::HandleBeginOverlap(UPrimitiveComponent* OverlappedComponent,
 	if (TryCollect(Player))
 	{
 		bCollected = true;
+		for (AActor* Linked : HideOnCollect)
+		{
+			if (Linked)
+			{
+				Linked->SetActorHiddenInGame(true);
+			}
+		}
 		OnPickedUpBP(Player);
 
 		// 演出が再生できるよう、少しだけ残してから消す

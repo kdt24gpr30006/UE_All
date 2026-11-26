@@ -5,6 +5,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Components/LightComponent.h"
 #include "Ruins/AI/ERGuardian.h"
 
 AERGameMode::AERGameMode()
@@ -12,17 +13,29 @@ AERGameMode::AERGameMode()
 	PrimaryActorTick.bCanEverTick = true;
 }
 
+// アクタの表示/非表示（ライトも含めて切り替える）
+static void ERSetActorShown(AActor* Actor, bool bShown)
+{
+	Actor->SetActorHiddenInGame(!bShown);
+	Actor->SetActorEnableCollision(bShown);
+	TArray<ULightComponent*> Lights;
+	Actor->GetComponents<ULightComponent>(Lights);
+	for (ULightComponent* Light : Lights)
+	{
+		Light->SetVisibility(bShown);
+	}
+}
+
 void AERGameMode::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// 崩壊後に現れる障害物は、最初は隠しておく
+	// 崩壊後に現れる物（障害物、出口の光など）は、最初は隠しておく
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
 		if (It->ActorHasTag(TEXT("ERCollapseBlock")))
 		{
-			It->SetActorHiddenInGame(true);
-			It->SetActorEnableCollision(false);
+			ERSetActorShown(*It, false);
 		}
 	}
 }
@@ -41,13 +54,11 @@ void AERGameMode::ApplyCollapseChanges()
 	{
 		if (It->ActorHasTag(TEXT("ERCollapseBlock")))
 		{
-			It->SetActorHiddenInGame(false);
-			It->SetActorEnableCollision(true);
+			ERSetActorShown(*It, true);
 		}
 		else if (It->ActorHasTag(TEXT("ERCollapseOpen")))
 		{
-			It->SetActorHiddenInGame(true);
-			It->SetActorEnableCollision(false);
+			ERSetActorShown(*It, false);
 		}
 		else if (It->ActorHasTag(TEXT("ERAmbush")))
 		{

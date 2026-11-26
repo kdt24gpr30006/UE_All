@@ -111,7 +111,13 @@ void AERGuardianController::Tick(float DeltaSeconds)
 		if (bSees)
 		{
 			LastKnownLocation = Player->GetActorLocation();
-			MoveTowards(Player->GetActorLocation(), Player);
+			// 見えている間は、ナビメッシュに頼らず直接向かう（水中など経路が取れない所でも追える）
+			FVector Direction = Player->GetActorLocation() - Guardian->GetActorLocation();
+			Direction.Z = 0.f;
+			if (Direction.SizeSquared() > FMath::Square(5.f))
+			{
+				Guardian->AddMovementInput(Direction.GetSafeNormal());
+			}
 		}
 		else
 		{

@@ -29,6 +29,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup")
 	FName PickupId;
 
+	/** 取得したら一緒に隠すアクタ（目印の光の柱など） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup")
+	TArray<TObjectPtr<AActor>> HideOnCollect;
+
 	/** 取得された時（見た目の演出用） */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Pickup")
 	void OnPickedUpBP(AERPlayerCharacter* Player);
