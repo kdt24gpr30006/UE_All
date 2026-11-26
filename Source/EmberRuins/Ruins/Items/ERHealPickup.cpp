@@ -2,6 +2,7 @@
 
 #include "Ruins/Items/ERHealPickup.h"
 #include "Ruins/Core/ERSfx.h"
+#include "Ruins/Core/ERShapes.h"
 #include "Ruins/Core/ERGameInstance.h"
 #include "Ruins/Player/ERPlayerCharacter.h"
 #include "Ruins/Player/ERHealthComponent.h"
@@ -12,12 +13,15 @@
 
 AERHealPickup::AERHealPickup()
 {
-	// 緑色に光る壺
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> HealMat(TEXT("/Game/EmberRuins/Materials/MI_ER_Moss.MI_ER_Moss"));
-	if (HealMat.Succeeded())
-	{
-		Mesh->SetMaterial(0, HealMat.Object);
-	}
+	// 緑の聖水が入ったフラスコ（丸い胴、首、木の栓、金の帯）
+	Mesh->SetStaticMesh(nullptr);
+	UMaterialInterface* Liquid = ERShapes::FindMaterial(TEXT("/Game/EmberRuins/Materials/MI_ER_Moss.MI_ER_Moss"));
+	UMaterialInterface* Wood = ERShapes::FindMaterial(TEXT("/Game/EmberRuins/Materials/MI_ER_Wood.MI_ER_Wood"));
+	UMaterialInterface* Gold = ERShapes::FindMaterial(TEXT("/Game/EmberRuins/Materials/MI_ER_Gold.MI_ER_Gold"));
+	ERShapes::AddPart(this, Sphere, TEXT("FlaskBody"), ERShapes::EShape::Sphere, FVector(0.f, 0.f, -8.f), FRotator::ZeroRotator, FVector(0.5f, 0.5f, 0.5f), Liquid)->ComponentTags.Add(TEXT("ERGlow"));
+	ERShapes::AddPart(this, Sphere, TEXT("FlaskNeck"), ERShapes::EShape::Cylinder, FVector(0.f, 0.f, 26.f), FRotator::ZeroRotator, FVector(0.16f, 0.16f, 0.3f), Liquid)->ComponentTags.Add(TEXT("ERGlow"));
+	ERShapes::AddPart(this, Sphere, TEXT("FlaskBand"), ERShapes::EShape::Cylinder, FVector(0.f, 0.f, 38.f), FRotator::ZeroRotator, FVector(0.22f, 0.22f, 0.05f), Gold);
+	ERShapes::AddPart(this, Sphere, TEXT("FlaskCork"), ERShapes::EShape::Cylinder, FVector(0.f, 0.f, 46.f), FRotator::ZeroRotator, FVector(0.14f, 0.14f, 0.12f), Wood);
 	Glow->SetLightColor(FLinearColor(0.4f, 1.f, 0.5f));
 }
 

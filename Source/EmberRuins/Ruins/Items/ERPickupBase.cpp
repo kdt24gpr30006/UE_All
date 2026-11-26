@@ -2,6 +2,7 @@
 
 #include "Ruins/Items/ERPickupBase.h"
 #include "Ruins/Core/ERGameInstance.h"
+#include "Ruins/Core/ERShapes.h"
 #include "Ruins/Player/ERPlayerCharacter.h"
 #include "Ruins/Player/ERHealthComponent.h"
 #include "Components/SphereComponent.h"
@@ -60,6 +61,17 @@ void AERPickupBase::BeginPlay()
 	{
 		Destroy();
 		return;
+	}
+
+	// 光る部品（タグ ERGlow）は、取得物の光の色で発光させる
+	TArray<UStaticMeshComponent*> Parts;
+	GetComponents<UStaticMeshComponent>(Parts);
+	for (UStaticMeshComponent* Part : Parts)
+	{
+		if (Part->ComponentHasTag(TEXT("ERGlow")))
+		{
+			ERShapes::ApplyGlow(Part, Glow->GetLightColor(), 5.f);
+		}
 	}
 
 	Sphere->OnComponentBeginOverlap.AddDynamic(this, &AERPickupBase::HandleBeginOverlap);
