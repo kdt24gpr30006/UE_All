@@ -44,6 +44,11 @@ void AERPlayerController::ShowTitle()
 	UERGameInstance* Progress = Cast<UERGameInstance>(GetGameInstance());
 	if (!Progress || Progress->bTitleShown)
 	{
+		// 再開時は、結果画面で変えた入力モードとポーズを確実にゲーム用へ戻す
+		SetInputMode(FInputModeGameOnly());
+		SetShowMouseCursor(false);
+		UGameplayStatics::SetGamePaused(this, false);
+		UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
 		return;
 	}
 	Progress->bTitleShown = true;

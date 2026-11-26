@@ -41,13 +41,7 @@ void AERGuardian::SetChasing(bool bChasing)
 
 	if (bChasing && !bWasChasing)
 	{
-		// 見つかった瞬間: 一瞬だけ時間を遅くし（ヒットストップ）、画面を揺らす
-		UGameplayStatics::SetGlobalTimeDilation(this, 0.1f);
-		GetWorldTimerManager().SetTimer(HitStopTimer, [this]()
-		{
-			UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
-		}, 0.015f, false);
-
+		// 見つかった瞬間: 画面を揺らして音を鳴らす
 		if (AERPlayerController* PlayerCtrl = Cast<AERPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
 		{
 			PlayerCtrl->StartShake(0.35f, 0.35f);

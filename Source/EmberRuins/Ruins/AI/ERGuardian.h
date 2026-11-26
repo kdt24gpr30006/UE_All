@@ -69,6 +69,5 @@ protected:
 
 private:
 	bool bWasChasing = false;
-	FTimerHandle HitStopTimer;
 	float NextContactTime = 0.f;
 };
