@@ -134,8 +134,10 @@ void AERGuardianController::Tick(float DeltaSeconds)
 
 void AERGuardianController::MoveTowards(const FVector& Goal, AActor* GoalActor)
 {
+	// 追跡中（相手がアクタ）は、接触ダメージの届く距離まで詰める。
+	// 重なりでの停止を切らないと、半径の分だけ手前で止まってしまう
 	const EPathFollowingRequestResult::Type Result = GoalActor
-		? MoveToActor(GoalActor, 60.f)
+		? MoveToActor(GoalActor, 5.f, false)
 		: MoveToLocation(Goal, 60.f);
 
 	if (Result == EPathFollowingRequestResult::Failed)
@@ -143,7 +145,7 @@ void AERGuardianController::MoveTowards(const FVector& Goal, AActor* GoalActor)
 		// ナビメッシュが無い、または届かない場合は、直線で向かう
 		FVector Direction = Goal - Guardian->GetActorLocation();
 		Direction.Z = 0.f;
-		if (Direction.SizeSquared() > FMath::Square(60.f))
+		if (Direction.SizeSquared() > FMath::Square(GoalActor ? 5.f : 60.f))
 		{
 			Guardian->AddMovementInput(Direction.GetSafeNormal());
 		}

@@ -69,7 +69,7 @@ void AERGuardian::Tick(float DeltaSeconds)
 	}
 
 	const float Reach = GetCapsuleComponent()->GetScaledCapsuleRadius()
-		+ Player->GetCapsuleComponent()->GetScaledCapsuleRadius() + 30.f;
+		+ Player->GetCapsuleComponent()->GetScaledCapsuleRadius() + 60.f;
 	const FVector Delta = Player->GetActorLocation() - GetActorLocation();
 	if (Delta.Size2D() <= Reach && FMath::Abs(Delta.Z) < 120.f)
 	{
