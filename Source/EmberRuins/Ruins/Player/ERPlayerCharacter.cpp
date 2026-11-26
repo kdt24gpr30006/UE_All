@@ -12,6 +12,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Sound/SoundBase.h"
 
 AERPlayerCharacter::AERPlayerCharacter()
@@ -69,9 +70,56 @@ void AERPlayerCharacter::SetWaterSlow(const AActor* Source, float Multiplier)
 	GetCharacterMovement()->MaxWalkSpeed = BaseWalkSpeed * Mult;
 }
 
+void AERPlayerCharacter::StartEscapeSequence(const FVector& Target, float Duration)
+{
+	if (bEscaping)
+	{
+		return;
+	}
+
+	bEscaping = true;
+	EscapeTarget = Target;
+	EscapeDuration = FMath::Max(Duration, 0.5f);
+	EscapeElapsed = 0.f;
+	MeshBaseScale = GetMesh()->GetRelativeScale3D();
+	SetCanBeDamaged(false);
+
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		DisableInput(PC);
+		if (PC->PlayerCameraManager)
+		{
+			// 画面を白い光で満たしていく
+			PC->PlayerCameraManager->StartCameraFade(0.f, 1.f, EscapeDuration, FLinearColor::White, false, true);
+		}
+	}
+}
+
 void AERPlayerCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	if (bEscaping)
+	{
+		EscapeElapsed += DeltaSeconds;
+
+		// 出口へ向かって歩き、視点も出口へ向ける
+		FVector ToTarget = EscapeTarget - GetActorLocation();
+		ToTarget.Z = 0.f;
+		if (ToTarget.SizeSquared() > 30.f * 30.f)
+		{
+			AddMovementInput(ToTarget.GetSafeNormal(), 0.5f);
+		}
+		if (AController* PC = GetController())
+		{
+			const FRotator Goal = ToTarget.Rotation();
+			PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(), FRotator(-8.f, Goal.Yaw, 0.f), DeltaSeconds, 3.f));
+		}
+
+		// 後半で、体が光に溶けるように小さくなって消える
+		const float Alpha = FMath::Clamp((EscapeElapsed / EscapeDuration - 0.5f) / 0.45f, 0.f, 1.f);
+		GetMesh()->SetRelativeScale3D(MeshBaseScale * (1.f - Alpha * Alpha));
+	}
 
 	// 地上を歩いている間だけ足音を鳴らす
 	const UCharacterMovementComponent* Move = GetCharacterMovement();

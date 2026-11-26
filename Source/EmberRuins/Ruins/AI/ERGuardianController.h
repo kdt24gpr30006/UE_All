@@ -41,4 +41,6 @@ private:
 	int32 PatrolIndex = 0;
 	FVector LastKnownLocation = FVector::ZeroVector;
 	float SearchElapsed = 0.f;
+	/** 追跡中に見えなくなってからの経過時間（短い間は諦めずに追う） */
+	float LostSightTime = 0.f;
 };

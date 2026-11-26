@@ -7,6 +7,9 @@
 #include "EngineUtils.h"
 #include "Components/LightComponent.h"
 #include "Ruins/AI/ERGuardian.h"
+#include "Ruins/Player/ERPlayerCharacter.h"
+#include "Camera/PlayerCameraManager.h"
+#include "TimerManager.h"
 
 AERGameMode::AERGameMode()
 {
@@ -94,7 +97,7 @@ void AERGameMode::Tick(float DeltaSeconds)
 	}
 	FpsMaxDelta = FMath::Max(FpsMaxDelta, DeltaSeconds);
 
-	if (Phase != EERGamePhase::Collapsing)
+	if (Phase != EERGamePhase::Collapsing || bEscaping)
 	{
 		return;
 	}
@@ -122,6 +125,30 @@ void AERGameMode::SetPhase(EERGamePhase NewPhase)
 void AERGameMode::NotifyPlayerDied()
 {
 	SetPhase(EERGamePhase::GameOver);
+}
+
+void AERGameMode::BeginEscape(AERPlayerCharacter* Player, const FVector& WalkTarget)
+{
+	if (bEscaping || Phase != EERGamePhase::Collapsing || !Player)
+	{
+		return;
+	}
+
+	bEscaping = true;
+	Player->StartEscapeSequence(WalkTarget, EscapeDuration);
+
+	GetWorldTimerManager().SetTimer(EscapeTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		// 白い画面から結果画面へ戻していく
+		if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+		{
+			if (PC->PlayerCameraManager)
+			{
+				PC->PlayerCameraManager->StartCameraFade(1.f, 0.f, 0.8f, FLinearColor::White, false, false);
+			}
+		}
+		NotifyEscaped();
+	}), EscapeDuration, false);
 }
 
 void AERGameMode::NotifyEscaped()

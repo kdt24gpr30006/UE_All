@@ -19,6 +19,10 @@ class AEREscapeZone : public AActor
 public:
 	AEREscapeZone();
 
+	/** 脱出演出で、プレイヤーが歩いていく先（この位置からの相対） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Escape")
+	FVector WalkOffset = FVector(-250.f, 0.f, 0.f);
+
 protected:
 	virtual void BeginPlay() override;
 

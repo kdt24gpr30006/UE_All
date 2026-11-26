@@ -50,6 +50,9 @@ public:
 	/** 水場から呼ばれる。Multiplier が 1 未満なら遅くし、1 で解除する */
 	void SetWaterSlow(const AActor* Source, float Multiplier);
 
+	/** 脱出演出: 操作を止め、Target へ歩きながら白い光に包まれて消える */
+	void StartEscapeSequence(const FVector& Target, float Duration);
+
 	bool IsInWater() const { return WaterSources.Num() > 0; }
 
 	/** 足音（地面）。BP のデフォルトで音を設定する */
@@ -72,6 +75,12 @@ private:
 	TMap<TWeakObjectPtr<const AActor>, float> WaterSources;
 	float BaseWalkSpeed = 0.f;
 	float FootstepTimer = 0.f;
+
+	bool bEscaping = false;
+	FVector EscapeTarget = FVector::ZeroVector;
+	float EscapeDuration = 1.f;
+	float EscapeElapsed = 0.f;
+	FVector MeshBaseScale = FVector::OneVector;
 
 	UFUNCTION()
 	void HandleDeath();

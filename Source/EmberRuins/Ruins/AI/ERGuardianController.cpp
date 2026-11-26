@@ -28,7 +28,7 @@ bool AERGuardianController::CanSee(const AERPlayerCharacter* Player) const
 	}
 
 	const FVector Eye = Guardian->GetActorLocation() + FVector(0.f, 0.f, 60.f);
-	const FVector Target = Player->GetActorLocation() + FVector(0.f, 0.f, 40.f);
+	const FVector Target = Player->GetActorLocation() + FVector(0.f, 0.f, 70.f);
 	const FVector ToPlayer = Target - Eye;
 	const float Distance = ToPlayer.Size();
 
@@ -51,7 +51,12 @@ bool AERGuardianController::CanSee(const AERPlayerCharacter* Player) const
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(GuardianSight), false, Guardian);
 	Params.AddIgnoredActor(Player);
-	return !GetWorld()->LineTraceSingleByChannel(Hit, Eye, Target, ECC_Visibility, Params);
+	// 頭と腰の 2 点のどちらかが見えれば、見えているとする（水路など段差の縁で見失わないように）
+	if (!GetWorld()->LineTraceSingleByChannel(Hit, Eye, Target, ECC_Visibility, Params))
+	{
+		return true;
+	}
+	return !GetWorld()->LineTraceSingleByChannel(Hit, Eye, Player->GetActorLocation() + FVector(0.f, 0.f, 10.f), ECC_Visibility, Params);
 }
 
 void AERGuardianController::SetState(EERGuardianState NewState)
@@ -111,6 +116,7 @@ void AERGuardianController::Tick(float DeltaSeconds)
 		if (bSees)
 		{
 			LastKnownLocation = Player->GetActorLocation();
+			LostSightTime = 0.f;
 			// 見えている間は、ナビメッシュに頼らず直接向かう（水中など経路が取れない所でも追える）
 			FVector Direction = Player->GetActorLocation() - Guardian->GetActorLocation();
 			Direction.Z = 0.f;
@@ -121,6 +127,18 @@ void AERGuardianController::Tick(float DeltaSeconds)
 		}
 		else
 		{
+			// 見えなくなっても、1.5 秒は最後に見た場所へ向かって追い続ける
+			LostSightTime += DeltaSeconds;
+			if (LostSightTime < 1.5f)
+			{
+				FVector Direction = LastKnownLocation - Guardian->GetActorLocation();
+				Direction.Z = 0.f;
+				if (Direction.SizeSquared() > FMath::Square(60.f))
+				{
+					Guardian->AddMovementInput(Direction.GetSafeNormal());
+				}
+				break;
+			}
 			// 見失った: 最後に見た場所へ向かって探す
 			SetState(EERGuardianState::Searching);
 			MoveTowards(LastKnownLocation);

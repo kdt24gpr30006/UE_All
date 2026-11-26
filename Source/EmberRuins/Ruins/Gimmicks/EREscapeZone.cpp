@@ -43,7 +43,8 @@ void AEREscapeZone::HandleBeginOverlap(UPrimitiveComponent* OverlappedComponent,
 
 	if (GameMode->HasTreasure())
 	{
-		GameMode->NotifyEscaped();
+		// 出口の光へ歩いて消える演出のあと、クリアになる
+		GameMode->BeginEscape(Player, GetActorLocation() + WalkOffset);
 	}
 	else
 	{

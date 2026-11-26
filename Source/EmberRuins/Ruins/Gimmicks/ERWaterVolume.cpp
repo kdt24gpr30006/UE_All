@@ -3,6 +3,7 @@
 #include "Ruins/Gimmicks/ERWaterVolume.h"
 #include "Ruins/Player/ERPlayerCharacter.h"
 #include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Kismet/GameplayStatics.h"
 
 AERWaterVolume::AERWaterVolume()
@@ -26,7 +27,12 @@ void AERWaterVolume::Tick(float DeltaSeconds)
 		return;
 	}
 
-	const bool bNowInside = Zone->IsOverlappingActor(Player);
+	// 足元が水の高さにあり、箱の平面（x, y）の中にいる時だけ水中とする（岸の床には効かせない）
+	const FVector Local = Zone->GetComponentTransform().InverseTransformPosition(Player->GetActorLocation());
+	const FVector Extent = Zone->GetScaledBoxExtent();
+	const float FootZ = Player->GetActorLocation().Z - Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const float TopZ = Zone->GetComponentLocation().Z + Extent.Z;
+	const bool bNowInside = FMath::Abs(Local.X) <= Extent.X && FMath::Abs(Local.Y) <= Extent.Y && FootZ <= TopZ;
 	if (bNowInside != bPlayerInside)
 	{
 		bPlayerInside = bNowInside;

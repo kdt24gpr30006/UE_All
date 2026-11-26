@@ -57,6 +57,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Phase")
 	bool HasTreasure() const { return bTreasureTaken; }
 
+	/** 脱出演出を始め、終わったらクリアにする（出口の光へ歩いて消える） */
+	void BeginEscape(class AERPlayerCharacter* Player, const FVector& WalkTarget);
+
+	/** 脱出演出の長さ（秒） */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Phase", meta = (ClampMin = "0.5"))
+	float EscapeDuration = 2.2f;
+
 	/**
 	 * 現在のレベルを読み込み直して再開する。
 	 * クリア後は新規開始（セーブを削除）、死亡後は最後の灯火から（無ければ最初から）。
@@ -72,6 +79,9 @@ private:
 	 *   ERAmbush       : 崩壊後に、この位置へ守護者が 1 体増える
 	 */
 	void ApplyCollapseChanges();
+
+	bool bEscaping = false;
+	FTimerHandle EscapeTimer;
 
 	float FpsTime = 0.f;
 	int32 FpsFrames = 0;
