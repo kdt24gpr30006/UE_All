@@ -51,6 +51,18 @@ void AERPlayerCharacter::BeginPlay()
 
 	bFootBonesValid = GetMesh()->GetBoneIndex(FootBones[0]) != INDEX_NONE && GetMesh()->GetBoneIndex(FootBones[1]) != INDEX_NONE;
 
+	// 見た目用の追加メッシュ（頭など）: アニメ BP を持たず、親がスケルタルメッシュなら親のポーズに追従させる
+	TArray<USkeletalMeshComponent*> SkelComps;
+	GetComponents(SkelComps);
+	for (USkeletalMeshComponent* Comp : SkelComps)
+	{
+		USkeletalMeshComponent* Parent = Cast<USkeletalMeshComponent>(Comp->GetAttachParent());
+		if (Comp != GetMesh() && Parent && Parent != GetMesh() && !Comp->GetAnimClass() && !Comp->LeaderPoseComponent.IsValid())
+		{
+			Comp->SetLeaderPoseComponent(Parent);
+		}
+	}
+
 	Health->OnDeath.AddDynamic(this, &AERPlayerCharacter::HandleDeath);
 
 	BaseWalkSpeed = GetCharacterMovement()->MaxWalkSpeed;
