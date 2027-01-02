@@ -86,7 +86,14 @@ void AERPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
 
-	float Strength = bCollapseShake ? 0.25f : 0.f;
+	float Strength = 0.f;
+	if (bCollapseShake)
+	{
+		// 残り 30 秒を切ったら、揺れを強めていく
+		const AERGameMode* GameMode = GetWorld()->GetAuthGameMode<AERGameMode>();
+		const float Remaining = GameMode ? GameMode->GetCollapseRemaining() : 90.f;
+		Strength = FMath::GetMappedRangeValueClamped(FVector2f(0.f, 30.f), FVector2f(0.42f, 0.25f), Remaining);
+	}
 	if (ShakeTimeLeft > 0.f)
 	{
 		ShakeTimeLeft -= DeltaTime;

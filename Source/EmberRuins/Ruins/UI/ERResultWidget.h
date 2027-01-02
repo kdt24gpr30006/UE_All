@@ -25,6 +25,9 @@ protected:
 	TObjectPtr<UButton> RestartButton;
 
 private:
+	/** クリア画面に、時間・金貨・ランク・自己ベストを表示する */
+	void AddRunResult();
+
 	UFUNCTION()
 	void HandleRestartClicked();
 

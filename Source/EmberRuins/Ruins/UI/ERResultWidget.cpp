@@ -3,6 +3,8 @@
 #include "Ruins/UI/ERResultWidget.h"
 #include "Ruins/Core/ERGameMode.h"
 #include "Ruins/Core/ERGameInstance.h"
+#include "Ruins/Core/ERRecordSave.h"
+#include "Components/CanvasPanel.h"
 #include "Components/Button.h"
 #include "Components/PanelWidget.h"
 #include "Components/CanvasPanelSlot.h"
@@ -13,6 +15,7 @@
 void UERResultWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+	AddRunResult();
 
 	if (RestartButton)
 	{
@@ -41,6 +44,42 @@ void UERResultWidget::NativeConstruct()
 			}
 		}
 	}
+}
+
+void UERResultWidget::AddRunResult()
+{
+	const AERGameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AERGameMode>() : nullptr;
+	const UERGameInstance* Progress = Cast<UERGameInstance>(GetGameInstance());
+	UCanvasPanel* Canvas = WidgetTree ? Cast<UCanvasPanel>(WidgetTree->RootWidget) : nullptr;
+	if (!GameMode || !Progress || !Canvas || GameMode->GetPhase() != EERGamePhase::Cleared)
+	{
+		return;
+	}
+	const FERRunResult& Run = GameMode->GetResult();
+	const UERRecordSave* Record = Progress->LoadRecord();
+
+	auto AddText = [&](const FString& String, int32 Size, const FLinearColor& Color, const FVector2D& Position)
+	{
+		UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+		Text->SetText(FText::FromString(String));
+		FSlateFontInfo Font = Text->GetFont();
+		Font.Size = Size;
+		Text->SetFont(Font);
+		Text->SetColorAndOpacity(FSlateColor(Color));
+		Text->SetJustification(ETextJustify::Center);
+		UCanvasPanelSlot* TextSlot = Canvas->AddChildToCanvas(Text);
+		TextSlot->SetAutoSize(true);
+		TextSlot->SetAnchors(FAnchors(0.5f, 1.f));
+		TextSlot->SetAlignment(FVector2D(0.5f, 1.f));
+		TextSlot->SetPosition(Position);
+	};
+
+	AddText(FString::Printf(TEXT("ランク %s（%d 点）%s"), ERRankName(Run.Score), Run.Score, Run.bNewBestScore ? TEXT("  自己ベスト！") : TEXT("")),
+		44, FLinearColor(1.f, 0.75f, 0.2f), FVector2D(0.f, -130.f));
+	AddText(FString::Printf(TEXT("時間 %s%s　　金貨 %d / %d　　倒れた回数 %d\nこれまでの最高: ランク %s　最短 %s"),
+		*ERFormatTime(Run.Time), Run.bNewBestTime ? TEXT("（最短！）") : TEXT(""), Run.Coins, Run.TotalCoins, Run.Deaths,
+		ERRankName(Record->BestScore), *ERFormatTime(Record->BestTime)),
+		22, FLinearColor::White, FVector2D(0.f, -45.f));
 }
 
 void UERResultWidget::HandleTitleClicked()

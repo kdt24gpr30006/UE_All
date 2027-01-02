@@ -64,6 +64,27 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Phase", meta = (ClampMin = "0.5"))
 	float EscapeDuration = 2.2f;
 
+	/** レベル内の古代の金貨の総数 */
+	int32 GetTotalCoins() const { return TotalCoins; }
+
+	/** クリア時の成績（Cleared になってから有効） */
+	const FERRunResult& GetResult() const { return Result; }
+
+	/** 評価: この秒数以内のクリアなら、時間の点は満点 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Score")
+	float ParTime = 420.f;
+
+	/** 評価: この秒数以上かかると、時間の点は 0 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Score")
+	float SlowTime = 1200.f;
+
+	/** 崩壊中の落石の間隔（秒）。始まりと、残り時間が尽きる頃 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Collapse", meta = (ClampMin = "0.2"))
+	float RockIntervalStart = 3.5f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Collapse", meta = (ClampMin = "0.2"))
+	float RockIntervalEnd = 1.6f;
+
 	/**
 	 * 現在のレベルを読み込み直して再開する。
 	 * クリア後は新規開始（セーブを削除）、死亡後は最後の灯火から（無ければ最初から）。
@@ -79,6 +100,16 @@ private:
 	 *   ERAmbush       : 崩壊後に、この位置へ守護者が 1 体増える
 	 */
 	void ApplyCollapseChanges();
+
+	/** プレイヤーの行く先へ落石を起こす */
+	void DropRock();
+
+	/** 得点を計算し、自己ベストを更新する */
+	void FinishRun();
+
+	FERRunResult Result;
+	int32 TotalCoins = 0;
+	float RockWait = 2.5f;
 
 	bool bEscaping = false;
 	FTimerHandle EscapeTimer;

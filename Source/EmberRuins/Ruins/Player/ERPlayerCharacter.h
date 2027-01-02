@@ -43,6 +43,10 @@ public:
 	UFUNCTION(Exec)
 	void ERDeleteSave();
 
+	/** 忍び足を切り替える（C キーと同じ。コンソールからも ERSneak で使える） */
+	UFUNCTION(Exec)
+	void ERSneak();
+
 	/** 死亡した時に呼ばれる（見た目の演出用） */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Events")
 	void OnDiedBP();
@@ -54,6 +58,32 @@ public:
 	void StartEscapeSequence(const FVector& Target, float Duration);
 
 	bool IsInWater() const { return WaterSources.Num() > 0; }
+
+	/**
+	 * 攻撃を受ける（守護者、槍、落石）。画面と音で反応し、From から遠ざかる向きへ弾かれる。
+	 * 直後の無敵時間や脱出演出の間は受けず、false を返す。
+	 */
+	bool TryTakeHit(float Damage, AActor* Source, const FVector& From);
+
+	/** 忍び足（遅いが足音がせず、見つかりにくい） */
+	UFUNCTION(BlueprintPure, Category = "Sneak")
+	bool IsSneaking() const { return bSneaking; }
+
+	/** 足音が守護者に届く距離。止まっている時と忍び足では 0 */
+	float GetNoiseRadius() const;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sneak", meta = (ClampMin = "0.1", ClampMax = "1"))
+	float SneakSpeedMultiplier = 0.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sneak")
+	float WalkNoiseRadius = 450.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sneak")
+	float SprintNoiseRadius = 1100.f;
+
+	/** 攻撃を受けた後の無敵時間（秒） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit", meta = (ClampMin = "0"))
+	float HitInvulnerableTime = 1.5f;
 
 	/** スタミナの割合 0..1（HUD 用） */
 	UFUNCTION(BlueprintPure, Category = "Sprint")
@@ -132,6 +162,20 @@ private:
 
 	void UpdateMoveSpeed();
 	void UpdateSprint(float DeltaSeconds);
+	void UpdateSneak();
+
+	/** 被弾と瀕死を、画面の赤みと心音で伝える */
+	void UpdateHurtEffects(float DeltaSeconds);
+
+	UFUNCTION()
+	void HandleHealthChanged(float CurrentHp, float MaxHp);
+
+	bool bSneaking = false;
+	double HitInvulnerableUntil = 0.0;
+	float LastHp = -1.f;
+	/** 画面の赤み 0..1（時間で薄れる） */
+	float HurtFlash = 0.f;
+	float HeartbeatWait = 0.f;
 
 	float Stamina = 100.f;
 	bool bSprinting = false;

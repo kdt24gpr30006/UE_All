@@ -7,6 +7,8 @@
 #include "EngineUtils.h"
 #include "Components/LightComponent.h"
 #include "Ruins/AI/ERGuardian.h"
+#include "Ruins/Gimmicks/ERFallingRock.h"
+#include "Ruins/Items/ERCoinPickup.h"
 #include "Ruins/Player/ERPlayerCharacter.h"
 #include "Camera/PlayerCameraManager.h"
 #include "TimerManager.h"
@@ -32,6 +34,18 @@ static void ERSetActorShown(AActor* Actor, bool bShown)
 void AERGameMode::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// 金貨の総数。取得済みの金貨は自分で消えるので、記録と配置の両方から数える
+	TSet<FName> CoinIds;
+	if (const UERGameInstance* Progress = Cast<UERGameInstance>(GetGameInstance()))
+	{
+		CoinIds = Progress->CollectedCoinIds;
+	}
+	for (TActorIterator<AERCoinPickup> It(GetWorld()); It; ++It)
+	{
+		CoinIds.Add(It->PickupId);
+	}
+	TotalCoins = CoinIds.Num();
 
 	// 崩壊後に現れる物（障害物、出口の光など）は、最初は隠しておく
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
@@ -97,9 +111,25 @@ void AERGameMode::Tick(float DeltaSeconds)
 	}
 	FpsMaxDelta = FMath::Max(FpsMaxDelta, DeltaSeconds);
 
+	// 挑戦の合計時間（ポーズ中とタイトル画面では、この Tick 自体が止まる）
+	if ((Phase == EERGamePhase::Playing || Phase == EERGamePhase::Collapsing) && !bEscaping)
+	{
+		if (UERGameInstance* Progress = Cast<UERGameInstance>(GetGameInstance()))
+		{
+			Progress->RunTime += DeltaSeconds;
+		}
+	}
+
 	if (Phase != EERGamePhase::Collapsing || bEscaping)
 	{
 		return;
+	}
+
+	RockWait -= DeltaSeconds;
+	if (RockWait <= 0.f)
+	{
+		RockWait = FMath::Lerp(RockIntervalEnd, RockIntervalStart, CollapseRemaining / CollapseDuration);
+		DropRock();
 	}
 
 	CollapseRemaining = FMath::Max(0.f, CollapseRemaining - DeltaSeconds);
@@ -119,6 +149,17 @@ void AERGameMode::SetPhase(EERGamePhase NewPhase)
 	}
 
 	Phase = NewPhase;
+	if (Phase == EERGamePhase::GameOver)
+	{
+		if (UERGameInstance* Progress = Cast<UERGameInstance>(GetGameInstance()))
+		{
+			++Progress->Deaths;
+		}
+	}
+	else if (Phase == EERGamePhase::Cleared)
+	{
+		FinishRun();
+	}
 	OnPhaseChanged.Broadcast(Phase);
 }
 
@@ -181,10 +222,59 @@ void AERGameMode::RestartGame()
 		else
 		{
 			// 死亡後は最後の灯火から（セーブが無ければ最初から）
+			// 時間と倒れた回数は、巻き戻さずに続きから数える
+			const float RunTime = Progress->RunTime;
+			const int32 Deaths = Progress->Deaths;
 			Progress->LoadProgress();
+			Progress->RunTime = RunTime;
+			Progress->Deaths = Deaths;
 		}
 	}
 
 	UGameplayStatics::SetGamePaused(this, false);
 	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)));
+}
+
+void AERGameMode::FinishRun()
+{
+	const UERGameInstance* Progress = Cast<UERGameInstance>(GetGameInstance());
+	if (!Progress)
+	{
+		return;
+	}
+	Result.Time = Progress->RunTime;
+	Result.Deaths = Progress->Deaths;
+	Result.Coins = Progress->CollectedCoinIds.Num();
+	Result.TotalCoins = TotalCoins;
+
+	// 金貨 40 点、時間 30 点、倒れた回数 30 点（1 回につき -10）
+	const float CoinRate = TotalCoins > 0 ? static_cast<float>(Result.Coins) / TotalCoins : 1.f;
+	const float TimeRate = 1.f - FMath::Clamp((Result.Time - ParTime) / FMath::Max(SlowTime - ParTime, 1.f), 0.f, 1.f);
+	Result.Score = FMath::RoundToInt32(CoinRate * 40.f + TimeRate * 30.f) + FMath::Max(0, 30 - Result.Deaths * 10);
+	Progress->SubmitRecord(Result);
+	UE_LOG(LogTemp, Log, TEXT("EmberRuins: Cleared time=%.1f deaths=%d coins=%d/%d score=%d"), Result.Time, Result.Deaths, Result.Coins, Result.TotalCoins, Result.Score);
+}
+
+void AERGameMode::DropRock()
+{
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (!Player)
+	{
+		return;
+	}
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(ERDropRock), false, Player);
+	const FVector From = Player->GetActorLocation();
+
+	// 走り続けると当たる位置（少しばらつかせる）。壁の向こうになるなら、足元を狙う
+	const FVector2D Spread = FMath::RandPointInCircle(180.f);
+	FVector Target = From + Player->GetVelocity() * FVector(1.f, 1.f, 0.f) + FVector(Spread, 0.f);
+	FHitResult Hit;
+	if (GetWorld()->LineTraceSingleByChannel(Hit, From, Target, ECC_Camera, Params))
+	{
+		Target = From;
+	}
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Target, Target - FVector(0.f, 0.f, 800.f), ECC_Camera, Params))
+	{
+		GetWorld()->SpawnActor<AERFallingRock>(Hit.ImpactPoint, FRotator::ZeroRotator);
+	}
 }

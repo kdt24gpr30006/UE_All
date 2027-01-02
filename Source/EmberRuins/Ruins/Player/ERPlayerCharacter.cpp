@@ -5,6 +5,7 @@
 #include "Ruins/Player/ERInventoryComponent.h"
 #include "Ruins/Core/ERGameMode.h"
 #include "Ruins/Core/ERGameInstance.h"
+#include "Ruins/Core/ERSfx.h"
 #include "TimerManager.h"
 #include "Ruins/Core/ERPlayerController.h"
 #include "Components/CapsuleComponent.h"
@@ -64,6 +65,7 @@ void AERPlayerCharacter::BeginPlay()
 	}
 
 	Health->OnDeath.AddDynamic(this, &AERPlayerCharacter::HandleDeath);
+	Health->OnHealthChanged.AddDynamic(this, &AERPlayerCharacter::HandleHealthChanged);
 
 	BaseWalkSpeed = GetCharacterMovement()->MaxWalkSpeed;
 	Stamina = MaxStamina;
@@ -119,7 +121,7 @@ void AERPlayerCharacter::SetWaterSlow(const AActor* Source, float Multiplier)
 
 void AERPlayerCharacter::UpdateMoveSpeed()
 {
-	GetCharacterMovement()->MaxWalkSpeed = BaseWalkSpeed * WaterMult * (bSprinting ? SprintSpeedMultiplier : 1.f);
+	GetCharacterMovement()->MaxWalkSpeed = BaseWalkSpeed * WaterMult * (bSprinting ? SprintSpeedMultiplier : (bSneaking ? SneakSpeedMultiplier : 1.f));
 }
 
 void AERPlayerCharacter::UpdateSprint(float DeltaSeconds)
@@ -129,7 +131,7 @@ void AERPlayerCharacter::UpdateSprint(float DeltaSeconds)
 
 	// Shift で走る。スタミナを消費し、0 になると息切れして、ある程度回復するまで走れない
 	const bool bWantsSprint = PC && !bEscaping && !Health->IsDead()
-		&& (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift));
+		&& (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift) || PC->IsInputKeyDown(EKeys::Gamepad_LeftShoulder));
 	const bool bMoving = Move->IsMovingOnGround() && (Move->Velocity.SizeSquared2D() > 50.f * 50.f || GetLastMovementInputVector().SizeSquared() > 0.01f);
 	bSprinting = bWantsSprint && bMoving && !bExhausted && Stamina > 0.f;
 
@@ -222,7 +224,9 @@ void AERPlayerCharacter::Tick(float DeltaSeconds)
 		GetMesh()->SetRelativeScale3D(MeshBaseScale * (1.f - Alpha * Alpha));
 	}
 
+	UpdateSneak();
 	UpdateSprint(DeltaSeconds);
+	UpdateHurtEffects(DeltaSeconds);
 
 	// 地上を歩いている間だけ足音を鳴らす
 	const UCharacterMovementComponent* Move = GetCharacterMovement();
@@ -247,7 +251,7 @@ void AERPlayerCharacter::PlayFootstep()
 	LastFootstepIndex = Index;
 	LastAnyStepTime = GetWorld()->GetTimeSeconds();
 
-	const float Volume = (bSprinting ? SprintFootstepVolume : 1.f) * FMath::FRandRange(0.9f, 1.05f);
+	const float Volume = (bSprinting ? SprintFootstepVolume : (bSneaking ? 0.3f : 1.f)) * FMath::FRandRange(0.9f, 1.05f);
 	UGameplayStatics::PlaySoundAtLocation(this, Sounds[Index], GetActorLocation() - FVector(0.f, 0.f, 80.f), Volume);
 }
 
@@ -325,6 +329,115 @@ void AERPlayerCharacter::ShowMessage(const FText& Message, float Duration)
 	if (AERPlayerController* PC = Cast<AERPlayerController>(GetController()))
 	{
 		PC->ShowMessage(Message, Duration);
+	}
+}
+
+void AERPlayerCharacter::UpdateSneak()
+{
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || bEscaping || Health->IsDead())
+	{
+		bSneaking = false;
+		return;
+	}
+	// C で切り替え。走り出したら自動で解除する
+	if (PC->WasInputKeyJustPressed(EKeys::C) || PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Right))
+	{
+		ERSneak();
+	}
+	if (bSprinting)
+	{
+		bSneaking = false;
+	}
+}
+
+void AERPlayerCharacter::ERSneak()
+{
+	bSneaking = !bSneaking;
+}
+
+float AERPlayerCharacter::GetNoiseRadius() const
+{
+	if (bSneaking || bEscaping || Health->IsDead() || !GetCharacterMovement()->IsMovingOnGround()
+		|| GetVelocity().SizeSquared2D() < FMath::Square(100.f))
+	{
+		return 0.f;
+	}
+	// 水音は、普通の足音より遠くまで届く
+	return (bSprinting ? SprintNoiseRadius : WalkNoiseRadius) * (IsInWater() ? 1.3f : 1.f);
+}
+
+bool AERPlayerCharacter::TryTakeHit(float Damage, AActor* Source, const FVector& From)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Health->IsDead() || bEscaping || Now < HitInvulnerableUntil)
+	{
+		return false;
+	}
+	HitInvulnerableUntil = Now + HitInvulnerableTime;
+	UGameplayStatics::ApplyDamage(this, Damage, nullptr, Source, nullptr);
+
+	if (!Health->IsDead())
+	{
+		const FVector Away = (GetActorLocation() - From).GetSafeNormal2D();
+		LaunchCharacter(Away * 450.f + FVector(0.f, 0.f, 180.f), true, true);
+	}
+	return true;
+}
+
+void AERPlayerCharacter::HandleHealthChanged(float CurrentHp, float MaxHp)
+{
+	const float Lost = LastHp - CurrentHp;
+	LastHp = CurrentHp;
+	if (Lost >= 5.f)
+	{
+		// まとまったダメージ: 赤い閃光、揺れ、音
+		HurtFlash = 1.f;
+		ERSfx::Play(this, TEXT("SW_Hurt"));
+		if (AERPlayerController* PC = Cast<AERPlayerController>(GetController()))
+		{
+			PC->StartShake(0.3f, 0.8f);
+		}
+	}
+	else if (Lost > 0.f)
+	{
+		// 炎などの継続ダメージ: 受けている間、薄く赤くする
+		HurtFlash = FMath::Max(HurtFlash, 0.45f);
+	}
+}
+
+void AERPlayerCharacter::UpdateHurtEffects(float DeltaSeconds)
+{
+	HurtFlash = FMath::FInterpConstantTo(HurtFlash, 0.f, DeltaSeconds, 1.8f);
+
+	// 体力が 3 割以下なら、心音に合わせて画面の縁を脈打たせる
+	float Amount = HurtFlash;
+	const float Ratio = Health->GetHpRatio();
+	if (!Health->IsDead() && !bEscaping && Ratio <= 0.3f)
+	{
+		const float Interval = FMath::Lerp(0.65f, 1.05f, Ratio / 0.3f);
+		HeartbeatWait -= DeltaSeconds;
+		if (HeartbeatWait <= 0.f)
+		{
+			HeartbeatWait = Interval;
+			ERSfx::Play(this, TEXT("SW_Heartbeat"), 0.8f);
+		}
+		Amount = FMath::Max(Amount, 0.2f + 0.3f * FMath::Clamp(HeartbeatWait / Interval, 0.f, 1.f));
+	}
+	else
+	{
+		HeartbeatWait = 0.f;
+	}
+
+	if (UCameraComponent* Camera = GetFollowCamera())
+	{
+		// 効果がない間は上書きを切り、レベル側の画面設定をそのまま使う
+		FPostProcessSettings& Post = Camera->PostProcessSettings;
+		const bool bActive = Amount > 0.01f;
+		Post.bOverride_VignetteIntensity = bActive;
+		Post.bOverride_SceneColorTint = bActive;
+		Post.VignetteIntensity = 0.4f + 0.9f * Amount;
+		Post.SceneColorTint = FMath::Lerp(FLinearColor::White, FLinearColor(1.f, 0.3f, 0.25f), Amount);
 	}
 }
 

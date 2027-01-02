@@ -45,3 +45,29 @@ enum class EERGuardianState : uint8
 	Chasing		UMETA(DisplayName = "Chasing"),
 	Searching	UMETA(DisplayName = "Searching")
 };
+
+/** クリアした時の成績 */
+struct FERRunResult
+{
+	float Time = 0.f;
+	int32 Deaths = 0;
+	int32 Coins = 0;
+	int32 TotalCoins = 0;
+	/** 0〜100 */
+	int32 Score = 0;
+	bool bNewBestTime = false;
+	bool bNewBestScore = false;
+};
+
+/** 得点からランク名を求める */
+inline const TCHAR* ERRankName(int32 Score)
+{
+	return Score >= 90 ? TEXT("S") : (Score >= 70 ? TEXT("A") : (Score >= 45 ? TEXT("B") : TEXT("C")));
+}
+
+/** 秒数を「分:秒」の表記にする */
+inline FString ERFormatTime(float Seconds)
+{
+	const int32 Total = FMath::Max(0, FMath::FloorToInt32(Seconds));
+	return FString::Printf(TEXT("%d:%02d"), Total / 60, Total % 60);
+}

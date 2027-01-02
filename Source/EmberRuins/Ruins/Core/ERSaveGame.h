@@ -40,5 +40,14 @@ public:
 	TSet<FName> OpenedDoorIds;
 
 	UPROPERTY()
+	TSet<FName> CollectedCoinIds;
+
+	UPROPERTY()
+	float RunTime = 0.f;
+
+	UPROPERTY()
+	int32 Deaths = 0;
+
+	UPROPERTY()
 	FName LastSavePointId = NAME_None;
 };

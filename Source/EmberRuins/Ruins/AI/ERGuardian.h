@@ -30,7 +30,7 @@ public:
 	float PatrolSpeed = 180.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian")
-	float ChaseSpeed = 380.f;
+	float ChaseSpeed = 580.f;
 
 	/** 接触した時のダメージ */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian")
@@ -66,6 +66,17 @@ public:
 	/** 水中で体が沈んで見える深さ（見た目だけ） */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian")
 	float WaterSinkDepth = 35.f;
+
+	/** 攻撃を当てた直後の硬直中か（プレイヤーが逃げるための間） */
+	bool IsRecovering() const;
+
+	/** 攻撃を当てた後に止まる秒数 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian", meta = (ClampMin = "0"))
+	float RecoverTime = 0.8f;
+
+	/** 視野の端の遠い相手に気づくまでの秒数（近いほど速い） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian", meta = (ClampMin = "0.1"))
+	float NoticeTime = 1.3f;
 
 	/** 移動速度を状態に合わせて切り替える */
 	void SetChasing(bool bChasing);
@@ -109,4 +120,5 @@ private:
 	float WalkPhase = 0.f;
 	bool bWasChasing = false;
 	float NextContactTime = 0.f;
+	double RecoverUntil = 0.0;
 };

@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Sound/SoundBase.h"
 #include "Kismet/GameplayStatics.h"
+#include "GameFramework/Pawn.h"
 
 namespace ERSfx
 {
@@ -15,6 +16,18 @@ namespace ERSfx
 		if (USoundBase* Sound = LoadObject<USoundBase>(nullptr, *Path))
 		{
 			UGameplayStatics::PlaySound2D(WorldContext, Sound, Volume);
+		}
+	}
+
+	/** 場所のある効果音。プレイヤーから離れるほど小さくし、MaxDistance より遠ければ鳴らさない */
+	inline void PlayAt(const UObject* WorldContext, const TCHAR* Name, const FVector& Location, float Volume = 1.f, float MaxDistance = 1800.f)
+	{
+		const APawn* Listener = UGameplayStatics::GetPlayerPawn(WorldContext, 0);
+		const float Distance = Listener ? FVector::Dist(Listener->GetActorLocation(), Location) : 0.f;
+		const float Fade = 1.f - Distance / MaxDistance;
+		if (Fade > 0.f)
+		{
+			Play(WorldContext, Name, Volume * Fade);
 		}
 	}
 }

@@ -2,6 +2,7 @@
 
 #include "Ruins/Core/ERGameInstance.h"
 #include "Ruins/Core/ERSaveGame.h"
+#include "Ruins/Core/ERRecordSave.h"
 #include "Ruins/Player/ERPlayerCharacter.h"
 #include "Ruins/Player/ERHealthComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -68,6 +69,9 @@ void UERGameInstance::ResetProgress()
 	CollectedRelicIds.Empty();
 	UsedPickupIds.Empty();
 	OpenedDoorIds.Empty();
+	CollectedCoinIds.Empty();
+	RunTime = 0.f;
+	Deaths = 0;
 	LastSavePointId = NAME_None;
 	bPendingRestore = false;
 }
@@ -94,6 +98,9 @@ bool UERGameInstance::SaveProgress(const AERPlayerCharacter* Player, FName SaveP
 	Data->CollectedRelicIds = CollectedRelicIds;
 	Data->UsedPickupIds = UsedPickupIds;
 	Data->OpenedDoorIds = OpenedDoorIds;
+	Data->CollectedCoinIds = CollectedCoinIds;
+	Data->RunTime = RunTime;
+	Data->Deaths = Deaths;
 	Data->LastSavePointId = LastSavePointId;
 
 	const bool bSaved = UGameplayStatics::SaveGameToSlot(Data, SaveSlotName, 0);
@@ -133,6 +140,9 @@ bool UERGameInstance::LoadProgress()
 	CollectedRelicIds = Data->CollectedRelicIds;
 	UsedPickupIds = Data->UsedPickupIds;
 	OpenedDoorIds = Data->OpenedDoorIds;
+	CollectedCoinIds = Data->CollectedCoinIds;
+	RunTime = Data->RunTime;
+	Deaths = Data->Deaths;
 	LastSavePointId = Data->LastSavePointId;
 
 	SavedTransform = Data->PlayerTransform;
@@ -160,4 +170,33 @@ bool UERGameInstance::ConsumePendingRestore(FTransform& OutTransform, float& Out
 	OutHp = SavedHp;
 	bPendingRestore = false;
 	return true;
+}
+
+static const TCHAR* ERRecordSlot = TEXT("EmberRuinsRecord");
+
+UERRecordSave* UERGameInstance::LoadRecord() const
+{
+	UERRecordSave* Record = nullptr;
+	if (UGameplayStatics::DoesSaveGameExist(ERRecordSlot, 0))
+	{
+		Record = Cast<UERRecordSave>(UGameplayStatics::LoadGameFromSlot(ERRecordSlot, 0));
+	}
+	return Record ? Record : NewObject<UERRecordSave>();
+}
+
+void UERGameInstance::SubmitRecord(FERRunResult& Result) const
+{
+	UERRecordSave* Record = LoadRecord();
+	Result.bNewBestTime = Record->ClearCount == 0 || Result.Time < Record->BestTime;
+	Result.bNewBestScore = Record->ClearCount == 0 || Result.Score > Record->BestScore;
+	if (Result.bNewBestTime)
+	{
+		Record->BestTime = Result.Time;
+	}
+	if (Result.bNewBestScore)
+	{
+		Record->BestScore = Result.Score;
+	}
+	++Record->ClearCount;
+	UGameplayStatics::SaveGameToSlot(Record, ERRecordSlot, 0);
 }

@@ -59,6 +59,24 @@ protected:
 private:
 	void ClearMessage();
 
+	/** 警戒の表示を更新する（最も警戒している守護者に合わせる） */
+	void UpdateAlert();
+
+	/** 画面の中央からの位置を指定して、文字を足す */
+	UTextBlock* AddCenterText(class UCanvasPanel* Canvas, float OffsetY, int32 Size);
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> AlertText;
+
+	UPROPERTY()
+	TObjectPtr<UProgressBar> AlertBar;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> SneakText;
+
+	/** 崩壊前のタイマー文字の色（残り 30 秒で赤くするため覚えておく） */
+	FSlateColor TimerColor;
+
 	FTimerHandle MessageTimer;
 
 	UFUNCTION()

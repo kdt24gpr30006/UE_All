@@ -38,6 +38,18 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Progress")
 	TSet<FName> OpenedDoorIds;
 
+	/** 見つけた古代の金貨の ID */
+	UPROPERTY(BlueprintReadOnly, Category = "Progress")
+	TSet<FName> CollectedCoinIds;
+
+	/** 今回の挑戦の合計時間（秒）。倒れて再開しても続きから数える */
+	UPROPERTY(BlueprintReadOnly, Category = "Progress")
+	float RunTime = 0.f;
+
+	/** 今回の挑戦で倒れた回数 */
+	UPROPERTY(BlueprintReadOnly, Category = "Progress")
+	int32 Deaths = 0;
+
 	/** 最後に触れた灯火の ID（なければ NAME_None） */
 	UPROPERTY(BlueprintReadOnly, Category = "Progress")
 	FName LastSavePointId = NAME_None;
@@ -54,6 +66,12 @@ public:
 
 	/** セーブを削除して新規扱いにする */
 	void DeleteSave();
+
+	/** 自己ベストを読み込む（無ければ初期値の記録を返す） */
+	class UERRecordSave* LoadRecord() const;
+
+	/** クリアの成績を自己ベストと比べて保存し、更新したかどうかを Result に書く */
+	void SubmitRecord(struct FERRunResult& Result) const;
 
 	/** タイトル画面を一度表示したか（レベル再読み込みでは出さない） */
 	bool bTitleShown = false;

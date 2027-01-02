@@ -1,6 +1,9 @@
 // EmberRuins - タイトル画面
 
 #include "Ruins/UI/ERTitleWidget.h"
+#include "Ruins/Core/ERGameInstance.h"
+#include "Ruins/Core/ERRecordSave.h"
+#include "Ruins/Core/ERTypes.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
@@ -59,7 +62,14 @@ TSharedRef<SWidget> UERTitleWidget::RebuildWidget()
 		Start->OnClicked.AddDynamic(this, &UERTitleWidget::HandleStartClicked);
 		AddRow(Column, Start, 36.f);
 
-		AddRow(Column, MakeText(WidgetTree, TEXT("WASD: 移動　マウス: 視点　Space: ジャンプ"), 16, FLinearColor(0.7f, 0.7f, 0.7f)), 36.f);
+		AddRow(Column, MakeText(WidgetTree, TEXT("WASD: 移動　マウス: 視点　Space: ジャンプ　Shift: 走る（足音が大きい）　C: 忍び足（見つかりにくい）"), 16, FLinearColor(0.7f, 0.7f, 0.7f)), 36.f);
+
+		const UERGameInstance* Progress = Cast<UERGameInstance>(GetGameInstance());
+		const UERRecordSave* Record = Progress ? Progress->LoadRecord() : nullptr;
+		if (Record && Record->ClearCount > 0)
+		{
+			AddRow(Column, MakeText(WidgetTree, *FString::Printf(TEXT("最高ランク %s　最短 %s"), ERRankName(Record->BestScore), *ERFormatTime(Record->BestTime)), 18, FLinearColor(1.f, 0.75f, 0.2f)), 20.f);
+		}
 	}
 
 	return Super::RebuildWidget();

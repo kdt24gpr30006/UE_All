@@ -145,6 +145,11 @@ void AERGuardian::SetWaterSlow(const AActor* Source, float Multiplier)
 	ApplySpeed();
 }
 
+bool AERGuardian::IsRecovering() const
+{
+	return GetWorld()->GetTimeSeconds() < RecoverUntil;
+}
+
 void AERGuardian::SetChasing(bool bChasing)
 {
 	bChasingNow = bChasing;
@@ -191,7 +196,10 @@ void AERGuardian::Tick(float DeltaSeconds)
 	const FVector Delta = Player->GetActorLocation() - GetActorLocation();
 	if (Delta.Size2D() <= Reach && FMath::Abs(Delta.Z) < 120.f)
 	{
-		UGameplayStatics::ApplyDamage(Player, ContactDamage, GetController(), this, nullptr);
-		NextContactTime = Now + ContactCooldown;
+		if (Player->TryTakeHit(ContactDamage, this, GetActorLocation()))
+		{
+			NextContactTime = Now + ContactCooldown;
+			RecoverUntil = Now + RecoverTime;
+		}
 	}
 }
