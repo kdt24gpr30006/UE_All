@@ -14,6 +14,19 @@ class UMaterialInstanceDynamic;
  * 遺跡を巡回する守護者。見た目は継承した BP でメッシュを設定する。
  * 行動の判断は AERGuardianController が行う。
  */
+/** 守護者の攻撃。どれも床に範囲が出て、たまりきった瞬間に当たる */
+UENUM(BlueprintType)
+enum class EERGuardianAttack : uint8
+{
+	None,
+	/** なぎ払い: 前方の扇 */
+	Sweep,
+	/** 叩きつけ: 自分の周りの円 */
+	Slam,
+	/** 突進: 前方の帯。離れた相手に使う */
+	Charge,
+};
+
 UCLASS()
 class AERGuardian : public ACharacter
 {
@@ -32,13 +45,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian")
 	float ChaseSpeed = 580.f;
 
-	/** 接触した時のダメージ */
+	/** 剣が当たった時のダメージ */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian")
 	float ContactDamage = 25.f;
 
-	/** 続けて接触ダメージを与える間隔（秒） */
+	/** 攻撃が終わってから、次の攻撃までの間隔（秒） */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian")
-	float ContactCooldown = 1.0f;
+	float ContactCooldown = 1.6f;
 
 	/** 見える距離 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian")
@@ -70,12 +83,39 @@ public:
 	/** 攻撃を当てた直後の硬直中か（プレイヤーが逃げるための間） */
 	bool IsRecovering() const;
 
-	/** 剣を振りかぶっている間か */
-	bool IsAttacking() const { return AttackTime >= 0.f; }
+	/** 攻撃の予告中、または攻撃中か */
+	bool IsAttacking() const { return Attack != EERGuardianAttack::None; }
 
-	/** 振りかぶってから斬るまでの秒数（この間に離れれば避けられる） */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian", meta = (ClampMin = "0.05"))
-	float WindupTime = 0.4f;
+	UFUNCTION(BlueprintPure, Category = "Guardian")
+	EERGuardianAttack GetAttack() const { return Attack; }
+
+	/** 予告のたまり具合 0..1 */
+	float GetAttackProgress() const;
+
+	/** なぎ払いの予告の秒数（この間に赤い範囲から出れば避けられる） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian|Attack", meta = (ClampMin = "0.2"))
+	float SweepWindup = 0.85f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian|Attack")
+	float SweepRange = 300.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian|Attack")
+	float SweepHalfAngle = 65.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian|Attack", meta = (ClampMin = "0.2"))
+	float SlamWindup = 1.15f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian|Attack")
+	float SlamRange = 340.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian|Attack", meta = (ClampMin = "0.2"))
+	float ChargeWindup = 0.95f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian|Attack")
+	float ChargeHalfWidth = 95.f;
+	/** 突進で走る最大の距離 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian|Attack")
+	float ChargeDistance = 800.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian|Attack")
+	float ChargeSpeed = 1600.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian|Attack")
+	float ChargeCooldown = 7.f;
 
 	/** 攻撃を当てた後に止まる秒数 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian", meta = (ClampMin = "0"))
@@ -115,6 +155,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<class UPointLightComponent> EyeLight;
 
+	/** 床に出す攻撃範囲 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<class UERTelegraphComponent> Telegraph;
+
 private:
 	void AnimateBody(float DeltaSeconds);
 
@@ -128,9 +172,39 @@ private:
 	bool bWasChasing = false;
 	float NextContactTime = 0.f;
 	double RecoverUntil = 0.0;
-	/** 斬り始めてからの時間（負なら攻撃していない） */
-	float AttackTime = -1.f;
-	/** 腕の角度（攻撃の動きをなめらかにつなぐ） */
-	float SwordArmPitch = 0.f;
+	EERGuardianAttack Attack = EERGuardianAttack::None;
+	/** 最後に出した攻撃（振り抜いた後の姿勢に使う） */
+	EERGuardianAttack LastAttack = EERGuardianAttack::None;
+	/** 予告を始めてからの時間 */
+	float AttackTime = 0.f;
+	FVector AttackDirection = FVector::ForwardVector;
+	/** これまでに近接攻撃をした回数（3 回に 1 回は叩きつけ） */
+	int32 MeleeCount = 0;
+	double NextChargeTime = 0.0;
+
+	/** 突進中の状態 */
+	bool bCharging = false;
+	bool bChargeHit = false;
+	float ChargeTime = 0.f;
+	float ChargeLength = 0.f;
+	FVector ChargeStart = FVector::ZeroVector;
+	float SavedFriction = 0.f;
+	float SavedBraking = 0.f;
+
+	/** 剣の腕と体の角度（攻撃の動きをなめらかにつなぐ） */
+	FRotator SwordArmRotation = FRotator::ZeroRotator;
+	FRotator BodyRotation = FRotator::ZeroRotator;
+
 	void UpdateAttack(float DeltaSeconds);
+	/** 距離と間合いから、出せる攻撃を選んで予告を始める */
+	void TryStartAttack(const class AERPlayerCharacter* Player);
+	void StartAttack(EERGuardianAttack Kind, const FVector& Direction);
+	void UpdateCharge(float DeltaSeconds, class AERPlayerCharacter* Player);
+	void FinishAttack(float Recover);
+	float GetWindup() const;
+	/** まっすぐ突進できる距離（壁や岩の手前まで） */
+	float FindChargeLength(const FVector& Direction) const;
+	/** 剣や体が床を打った時の、砂煙と揺れ */
+	void PlayImpact(const FVector& Ground, float ShakeStrength);
+	FVector GetGround() const;
 };

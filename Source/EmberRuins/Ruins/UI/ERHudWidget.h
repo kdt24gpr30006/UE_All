@@ -81,6 +81,17 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTextBlock> SneakText;
 
+	/** 守護者の攻撃の名前（床の予告と同時に出す） */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> AttackText;
+
+	/** 小石を狙っている間の照準と、操作の説明 */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> AimText;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> AimHelpText;
+
 	/** 崩壊前のタイマー文字の色（残り 30 秒で赤くするため覚えておく） */
 	FSlateColor TimerColor;
 

@@ -267,6 +267,10 @@ void AERPlayerController::ERPause()
 	{
 		return;
 	}
+	if (AERPlayerCharacter* Hero = Cast<AERPlayerCharacter>(GetPawn()))
+	{
+		Hero->CancelAim();
+	}
 	PauseWidget = CreateWidget<UERPauseWidget>(this, UERPauseWidget::StaticClass());
 	PauseWidget->AddToViewport(15);
 	FInputModeUIOnly InputMode;

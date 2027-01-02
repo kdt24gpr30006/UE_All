@@ -38,9 +38,9 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<class UStaticMeshComponent> Rock;
 
-	/** 床に出る赤い予告の円 */
+	/** 床に出る赤い予告の円（守護者の攻撃と同じ見た目） */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
-	TObjectPtr<class UStaticMeshComponent> Marker;
+	TObjectPtr<class UERTelegraphComponent> Marker;
 
 	/** 着地の砂煙（この落石が消える時に、出すのをやめる） */
 	UPROPERTY()

@@ -1,6 +1,7 @@
 // EmberRuins - ポーズ画面
 
 #include "Ruins/UI/ERPauseWidget.h"
+#include "Ruins/UI/ERUiStyle.h"
 #include "Ruins/Core/ERPlayerController.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -58,6 +59,7 @@ UButton* UERPauseWidget::AddButton(UVerticalBox* Column, const TCHAR* Text)
 	Box->SetWidthOverride(320.f);
 	UButton* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
 	Button->AddChild(MakePauseText(WidgetTree, Text, 20, FLinearColor::Black));
+	ERUi::StyleButton(Button);
 	Box->AddChild(Button);
 	AddPauseRow(Column, Box, 10.f);
 	return Button;
@@ -92,7 +94,7 @@ TSharedRef<SWidget> UERPauseWidget::RebuildWidget()
 		ShakeSlider = AddSlider(Column, TEXT("画面の揺れ"), PC->GetShakeScale());
 
 		AddPauseRow(Column, MakePauseText(WidgetTree,
-			TEXT("WASD: 移動　Space: ジャンプ　Shift: 走る　C: 忍び足　Q: 小石を投げる　P: 再開"), 15, FLinearColor(0.7f, 0.7f, 0.7f)), 24.f);
+			TEXT("WASD: 移動　Space: ジャンプ　Shift: 走る　C: 忍び足　Q（長押し）: 小石を狙って投げる　P: 再開"), 15, FLinearColor(0.7f, 0.7f, 0.7f)), 24.f);
 	}
 	return Super::RebuildWidget();
 }

@@ -19,9 +19,11 @@ AERPebble::AERPebble()
 	Sphere = CreateDefaultSubobject<USphereComponent>(TEXT("Sphere"));
 	Sphere->InitSphereRadius(8.f);
 	Sphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	Sphere->SetCollisionObjectType(ECC_WorldDynamic);
+	// 罠や取得物の範囲は WorldDynamic を止めてしまうので、視線と同じ Camera として飛ばす
+	Sphere->SetCollisionObjectType(ECC_Camera);
 	Sphere->SetCollisionResponseToAllChannels(ECR_Ignore);
 	Sphere->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
+	Sphere->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
 	SetRootComponent(Sphere);
 
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));

@@ -1,6 +1,7 @@
 // EmberRuins - タイトル画面
 
 #include "Ruins/UI/ERTitleWidget.h"
+#include "Ruins/UI/ERUiStyle.h"
 #include "Ruins/Core/ERGameInstance.h"
 #include "Ruins/Core/ERRecordSave.h"
 #include "Ruins/Core/ERTypes.h"
@@ -62,16 +63,18 @@ TSharedRef<SWidget> UERTitleWidget::RebuildWidget()
 		UButton* Start = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
 		Start->AddChild(MakeText(WidgetTree, bCanContinue ? TEXT("  つづきから  ") : TEXT("  はじめる  "), 26, FLinearColor::Black));
 		Start->OnClicked.AddDynamic(this, &UERTitleWidget::HandleStartClicked);
+		ERUi::StyleButton(Start);
 		AddRow(Column, Start, 36.f);
 		if (bCanContinue)
 		{
 			UButton* NewGame = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
 			NewGame->AddChild(MakeText(WidgetTree, TEXT("  はじめから  "), 20, FLinearColor::Black));
 			NewGame->OnClicked.AddDynamic(this, &UERTitleWidget::HandleNewGameClicked);
+			ERUi::StyleButton(NewGame);
 			AddRow(Column, NewGame, 14.f);
 		}
 
-		AddRow(Column, MakeText(WidgetTree, TEXT("WASD: 移動　マウス: 視点　Space: ジャンプ　Shift: 走る（足音が大きい）　C: 忍び足（見つかりにくい）\nQ: 小石を投げて守護者の気をそらす　P: ポーズと設定"), 16, FLinearColor(0.7f, 0.7f, 0.7f)), 36.f);
+		AddRow(Column, MakeText(WidgetTree, TEXT("WASD: 移動　マウス: 視点　Space: ジャンプ　Shift: 走る（足音が大きい）　C: 忍び足（見つかりにくい）\nQ（長押し）: 小石を狙って投げ、守護者の気をそらす　P: ポーズと設定"), 16, FLinearColor(0.7f, 0.7f, 0.7f)), 36.f);
 
 		const UERRecordSave* Record = Progress ? Progress->LoadRecord() : nullptr;
 		if (Record && Record->ClearCount > 0)

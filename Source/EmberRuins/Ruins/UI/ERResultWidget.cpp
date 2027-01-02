@@ -1,6 +1,7 @@
 // EmberRuins - ゲームオーバー / クリア画面の基底
 
 #include "Ruins/UI/ERResultWidget.h"
+#include "Ruins/UI/ERUiStyle.h"
 #include "Ruins/Core/ERGameMode.h"
 #include "Ruins/Core/ERGameInstance.h"
 #include "Ruins/Core/ERRecordSave.h"
@@ -33,6 +34,8 @@ void UERResultWidget::NativeConstruct()
 			TitleButton->AddChild(Label);
 			TitleButton->OnClicked.AddDynamic(this, &UERResultWidget::HandleTitleClicked);
 			UPanelSlot* NewSlot = Parent->AddChild(TitleButton);
+			ERUi::StyleButton(TitleButton);
+			ERUi::StyleButton(RestartButton);
 
 			// キャンバス上なら、再開ボタンの真下に並べる
 			UCanvasPanelSlot* NewCanvasSlot = Cast<UCanvasPanelSlot>(NewSlot);

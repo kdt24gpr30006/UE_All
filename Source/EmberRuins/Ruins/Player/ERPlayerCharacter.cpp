@@ -7,6 +7,11 @@
 #include "Ruins/Core/ERGameInstance.h"
 #include "Ruins/Core/ERSfx.h"
 #include "Ruins/Items/ERPebble.h"
+#include "Ruins/Core/ERShapes.h"
+#include "Ruins/Core/ERTelegraph.h"
+#include "Ruins/AI/ERGuardian.h"
+#include "EngineUtils.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "Components/PointLightComponent.h"
 #include "TimerManager.h"
 #include "Ruins/Core/ERPlayerController.h"
@@ -35,6 +40,17 @@ AERPlayerCharacter::AERPlayerCharacter()
 	Lantern->SetAttenuationRadius(750.f);
 	Lantern->SetSourceRadius(12.f);
 	Lantern->SetCastShadows(false);
+
+	AimMarker = CreateDefaultSubobject<UERTelegraphComponent>(TEXT("AimMarker"));
+	AimMarker->SetupAttachment(GetCapsuleComponent());
+	for (int32 i = 0; i < 16; ++i)
+	{
+		UStaticMeshComponent* Dot = ERShapes::AddPart(this, GetCapsuleComponent(), *FString::Printf(TEXT("AimDot%d"), i), ERShapes::EShape::Sphere,
+			FVector::ZeroVector, FRotator::ZeroRotator, FVector(0.05f), nullptr);
+		Dot->SetUsingAbsoluteLocation(true);
+		Dot->SetVisibility(false);
+		AimDots.Add(Dot);
+	}
 }
 
 void AERPlayerCharacter::BeginPlay()
@@ -62,6 +78,21 @@ void AERPlayerCharacter::BeginPlay()
 	LoadSteps(WaterFootstepSounds, TEXT("SW_WaterStep_"));
 
 	bFootBonesValid = GetMesh()->GetBoneIndex(FootBones[0]) != INDEX_NONE && GetMesh()->GetBoneIndex(FootBones[1]) != INDEX_NONE;
+
+	for (UStaticMeshComponent* Dot : AimDots)
+	{
+		ERShapes::ApplyGlow(Dot, FLinearColor(0.5f, 0.85f, 1.f), 1.f);
+	}
+	BaseArmLength = GetCameraBoom()->TargetArmLength;
+	BaseSocketOffset = GetCameraBoom()->SocketOffset;
+
+	// 床に出る攻撃範囲の色が、体に映らないようにする
+	TArray<UPrimitiveComponent*> BodyParts;
+	GetComponents(BodyParts);
+	for (UPrimitiveComponent* Part : BodyParts)
+	{
+		Part->SetReceivesDecals(false);
+	}
 
 	// 見た目用の追加メッシュ（頭など）: アニメ BP を持たず、親がスケルタルメッシュなら親のポーズに追従させる
 	TArray<USkeletalMeshComponent*> SkelComps;
@@ -132,7 +163,7 @@ void AERPlayerCharacter::SetWaterSlow(const AActor* Source, float Multiplier)
 
 void AERPlayerCharacter::UpdateMoveSpeed()
 {
-	GetCharacterMovement()->MaxWalkSpeed = BaseWalkSpeed * WaterMult * (bSprinting ? SprintSpeedMultiplier : (bSneaking ? SneakSpeedMultiplier : 1.f));
+	GetCharacterMovement()->MaxWalkSpeed = BaseWalkSpeed * WaterMult * (bSprinting ? SprintSpeedMultiplier : (bSneaking || bAiming ? SneakSpeedMultiplier : 1.f));
 }
 
 void AERPlayerCharacter::UpdateSprint(float DeltaSeconds)
@@ -141,7 +172,7 @@ void AERPlayerCharacter::UpdateSprint(float DeltaSeconds)
 	const APlayerController* PC = Cast<APlayerController>(GetController());
 
 	// Shift で走る。スタミナを消費し、0 になると息切れして、ある程度回復するまで走れない
-	const bool bWantsSprint = PC && !bEscaping && !Health->IsDead()
+	const bool bWantsSprint = PC && !bEscaping && !bAiming && !Health->IsDead()
 		&& (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift) || PC->IsInputKeyDown(EKeys::Gamepad_LeftShoulder));
 	const bool bMoving = Move->IsMovingOnGround() && (Move->Velocity.SizeSquared2D() > 50.f * 50.f || GetLastMovementInputVector().SizeSquared() > 0.01f);
 	bSprinting = bWantsSprint && bMoving && !bExhausted && Stamina > 0.f;
@@ -180,7 +211,7 @@ void AERPlayerCharacter::UpdateSprint(float DeltaSeconds)
 	}
 	if (GetFollowCamera() && BaseFOV > 0.f)
 	{
-		GetFollowCamera()->SetFieldOfView(BaseFOV + 12.f * SprintBlend);
+		GetFollowCamera()->SetFieldOfView(BaseFOV + 12.f * SprintBlend - 12.f * AimBlend);
 	}
 }
 
@@ -242,6 +273,7 @@ void AERPlayerCharacter::Tick(float DeltaSeconds)
 	}
 
 	UpdateSneak();
+	UpdateAim(DeltaSeconds);
 	UpdateSprint(DeltaSeconds);
 	UpdateHurtEffects(DeltaSeconds);
 
@@ -366,7 +398,19 @@ void AERPlayerCharacter::UpdateSneak()
 	{
 		bSneaking = false;
 	}
-	if (PC->WasInputKeyJustPressed(EKeys::Q) || PC->WasInputKeyJustPressed(EKeys::Gamepad_RightShoulder))
+
+	// Q / 右クリック / R1: 押している間は狙い、離すと投げる。走るキーで取り消す
+	auto IsAimDown = [PC]() { return PC->IsInputKeyDown(EKeys::Q) || PC->IsInputKeyDown(EKeys::RightMouseButton) || PC->IsInputKeyDown(EKeys::Gamepad_RightShoulder); };
+	if (PC->WasInputKeyJustPressed(EKeys::Q) || PC->WasInputKeyJustPressed(EKeys::RightMouseButton) || PC->WasInputKeyJustPressed(EKeys::Gamepad_RightShoulder))
+	{
+		ERAim();
+		bAimByKey = bAiming;
+	}
+	else if (bAiming && (PC->WasInputKeyJustPressed(EKeys::LeftShift) || PC->WasInputKeyJustPressed(EKeys::RightShift) || PC->WasInputKeyJustPressed(EKeys::Gamepad_LeftShoulder)))
+	{
+		CancelAim();
+	}
+	else if (bAiming && bAimByKey && !IsAimDown())
 	{
 		ERThrow();
 	}
@@ -382,22 +426,146 @@ bool AERPlayerCharacter::IsPebbleReady() const
 	return GetWorld()->GetTimeSeconds() >= PebbleReadyTime;
 }
 
-void AERPlayerCharacter::ERThrow()
+void AERPlayerCharacter::ERAim()
 {
-	if (!IsPebbleReady() || bEscaping || Health->IsDead() || !GetController())
+	if (bAiming || !IsPebbleReady() || bEscaping || Health->IsDead() || !GetController())
 	{
 		return;
 	}
-	// 見ている方向の、少し上へ投げる
-	FRotator Aim = GetController()->GetControlRotation();
-	Aim.Pitch = FMath::Clamp(FRotator::NormalizeAxis(Aim.Pitch) + 18.f, -20.f, 70.f);
-	const FVector From = GetActorLocation() + FVector(0.f, 0.f, 60.f);
+	bAiming = true;
+	bAimByKey = false;
+	// 構えている間は、狙う方向へ体を向ける
+	bUseControllerRotationYaw = true;
+	GetCharacterMovement()->bOrientRotationToMovement = false;
+}
+
+void AERPlayerCharacter::CancelAim()
+{
+	if (!bAiming)
+	{
+		return;
+	}
+	bAiming = false;
+	bAimHeard = false;
+	bUseControllerRotationYaw = false;
+	GetCharacterMovement()->bOrientRotationToMovement = true;
+	AimMarker->Hide();
+	for (UStaticMeshComponent* Dot : AimDots)
+	{
+		Dot->SetVisibility(false);
+	}
+}
+
+FVector AERPlayerCharacter::SolveThrow(FVector& OutStart) const
+{
+	const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);
+	OutStart = GetActorLocation() + Yaw.RotateVector(FVector(20.f, 28.f, 62.f));
+
+	// 画面の中央が指している場所（自分より手前にある物は無視する）
+	FVector Eye = OutStart;
+	FRotator View = GetControlRotation();
+	if (const APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		PC->GetPlayerViewPoint(Eye, View);
+	}
+	const FVector Look = View.Vector();
+	const FVector From = Eye + Look * FMath::Max(0.0, FVector::DotProduct(GetActorLocation() - Eye, Look));
+	FVector Target = From + Look * 3000.f;
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(ERAim), false, this);
+	if (GetWorld()->LineTraceSingleByChannel(Hit, From, Target, ECC_Camera, Params))
+	{
+		Target = Hit.ImpactPoint;
+	}
+
+	// 決まった速さで Target を通る、低い方の投げ上げ角を求める。届かなければ一番遠くへ飛ぶ角度にする
+	const FVector Delta = Target - OutStart;
+	const double Flat = FMath::Max(Delta.Size2D(), 1.0);
+	const double G = FMath::Abs(GetWorld()->GetGravityZ());
+	const double V2 = FMath::Square((double)PebbleSpeed);
+	const double Root = V2 * V2 - G * (G * Flat * Flat + 2.0 * Delta.Z * V2);
+	const double Angle = Root >= 0.0 ? FMath::Atan2(V2 - FMath::Sqrt(Root), G * Flat) : UE_DOUBLE_PI * 0.25;
+	return (Delta.GetSafeNormal2D() * FMath::Cos(Angle) + FVector::UpVector * FMath::Sin(Angle)) * PebbleSpeed;
+}
+
+void AERPlayerCharacter::UpdateAim(float DeltaSeconds)
+{
+	if (bAiming && (bEscaping || Health->IsDead()))
+	{
+		CancelAim();
+	}
+
+	// 肩越しの視点へ寄せる
+	AimBlend = FMath::FInterpTo(AimBlend, bAiming ? 1.f : 0.f, DeltaSeconds, 12.f);
+	GetCameraBoom()->TargetArmLength = FMath::Lerp(BaseArmLength, BaseArmLength * 0.55f, AimBlend);
+	GetCameraBoom()->SocketOffset = BaseSocketOffset + FVector(0.f, 65.f, 45.f) * AimBlend;
+	if (!bAiming)
+	{
+		return;
+	}
+
+	AimVelocity = SolveThrow(AimStart);
+
+	// 実際の小石と同じ大きさ、同じ当たり方で軌道を調べる
+	FPredictProjectilePathParams Params(8.f, AimStart, AimVelocity, 3.f, ECC_Camera, this);
+	Params.SimFrequency = 30.f;
+	FPredictProjectilePathResult Path;
+	const bool bHit = UGameplayStatics::PredictProjectilePath(this, Params, Path);
+	AimLanding = bHit ? Path.HitResult.ImpactPoint : Path.LastTraceDestination.Location;
+
+	// 落とした音が届く守護者がいれば、円と点を橙にする
+	const float Radius = GetDefault<AERPebble>()->NoiseRadius;
+	bAimHeard = false;
+	for (TActorIterator<AERGuardian> It(GetWorld()); It; ++It)
+	{
+		bAimHeard |= FVector::Dist(It->GetActorLocation(), AimLanding) <= Radius;
+	}
+	const FLinearColor Color = bAimHeard ? FLinearColor(1.f, 0.45f, 0.05f) : FLinearColor(0.15f, 0.6f, 1.f);
+
+	const int32 Points = Path.PathData.Num();
+	for (int32 i = 0; i < AimDots.Num(); ++i)
+	{
+		// 軌道の全体に、点を均等に並べる
+		const float At = Points > 1 ? (i + 1.f) / AimDots.Num() * (Points - 1) : 0.f;
+		const int32 Index = FMath::FloorToInt32(At);
+		AimDots[i]->SetVisibility(Points > 1);
+		if (Points > 1)
+		{
+			const FVector A = Path.PathData[Index].Location;
+			const FVector B = Path.PathData[FMath::Min(Index + 1, Points - 1)].Location;
+			AimDots[i]->SetWorldLocation(FMath::Lerp(A, B, At - Index));
+		}
+		if (UMaterialInstanceDynamic* DotMid = Cast<UMaterialInstanceDynamic>(AimDots[i]->GetMaterial(0)))
+		{
+			DotMid->SetVectorParameterValue(TEXT("Color"), Color);
+		}
+	}
+	if (bHit && Path.HitResult.ImpactNormal.Z > 0.6f)
+	{
+		AimMarker->ShowFan(AimLanding, FVector::ForwardVector, 55.f, 180.f, Color);
+		AimMarker->SetFill(1.f);
+	}
+	else
+	{
+		AimMarker->Hide();
+	}
+}
+
+void AERPlayerCharacter::ERThrow()
+{
+	if (!bAiming)
+	{
+		return;
+	}
+	const FVector Velocity = SolveThrow(AimStart);
+	const FVector From = AimStart;
+	CancelAim();
 	FActorSpawnParameters Params;
 	Params.Owner = this;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	if (AERPebble* Pebble = GetWorld()->SpawnActor<AERPebble>(From, Aim, Params))
+	if (AERPebble* Pebble = GetWorld()->SpawnActor<AERPebble>(From, Velocity.Rotation(), Params))
 	{
-		Pebble->Throw(Aim.Vector() * PebbleSpeed);
+		Pebble->Throw(Velocity);
 		PebbleReadyTime = GetWorld()->GetTimeSeconds() + PebbleCooldown;
 		ERSfx::Play(this, TEXT("SW_Swing"), 0.35f);
 	}
@@ -428,6 +596,13 @@ bool AERPlayerCharacter::TryTakeHit(float Damage, AActor* Source, const FVector&
 	{
 		const FVector Away = (GetActorLocation() - From).GetSafeNormal2D();
 		LaunchCharacter(Away * 450.f + FVector(0.f, 0.f, 180.f), true, true);
+		CancelAim();
+
+		// 当たった瞬間を一瞬止める（タイマーも遅くなるので、その分を掛ける）
+		constexpr float StopScale = 0.05f;
+		UGameplayStatics::SetGlobalTimeDilation(this, StopScale);
+		FTimerHandle StopTimer;
+		GetWorldTimerManager().SetTimer(StopTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { UGameplayStatics::SetGlobalTimeDilation(this, 1.f); }), 0.08f * StopScale, false);
 	}
 	return true;
 }
@@ -483,8 +658,8 @@ void AERPlayerCharacter::UpdateHurtEffects(float DeltaSeconds)
 		const bool bActive = Amount > 0.01f;
 		Post.bOverride_VignetteIntensity = bActive;
 		Post.bOverride_SceneColorTint = bActive;
-		Post.VignetteIntensity = 0.4f + 0.9f * Amount;
-		Post.SceneColorTint = FMath::Lerp(FLinearColor::White, FLinearColor(1.f, 0.3f, 0.25f), Amount);
+		Post.VignetteIntensity = 0.4f + 0.5f * Amount;
+		Post.SceneColorTint = FMath::Lerp(FLinearColor::White, FLinearColor(1.f, 0.55f, 0.5f), Amount);
 	}
 }
 

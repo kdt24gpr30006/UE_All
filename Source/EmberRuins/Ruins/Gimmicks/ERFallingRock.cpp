@@ -4,6 +4,7 @@
 #include "Ruins/Core/ERPlayerController.h"
 #include "Ruins/Core/ERSfx.h"
 #include "Ruins/Core/ERShapes.h"
+#include "Ruins/Core/ERTelegraph.h"
 #include "Ruins/Player/ERPlayerCharacter.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
@@ -23,7 +24,8 @@ AERFallingRock::AERFallingRock()
 	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
 
-	Marker = ERShapes::AddPart(this, Root, TEXT("Marker"), ERShapes::EShape::Cylinder, FVector(0.f, 0.f, 3.f), FRotator::ZeroRotator, FVector(0.1f, 0.1f, 0.02f), nullptr);
+	Marker = CreateDefaultSubobject<UERTelegraphComponent>(TEXT("Marker"));
+	Marker->SetupAttachment(Root);
 	Rock = ERShapes::AddPart(this, Root, TEXT("Rock"), ERShapes::EShape::Sphere, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.9f, 1.6f, 1.5f),
 		ERShapes::FindMaterial(TEXT("/Game/EmberRuins/Materials/MI_CaveRock.MI_CaveRock")));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> RockMesh(TEXT("/Game/EmberRuins/Meshes/SM_Rock_C.SM_Rock_C"));
@@ -38,7 +40,7 @@ void AERFallingRock::BeginPlay()
 {
 	Super::BeginPlay();
 
-	ERShapes::ApplyGlow(Marker, FLinearColor(1.f, 0.12f, 0.05f), 2.f);
+	Marker->ShowFan(GetActorLocation(), FVector::ForwardVector, HitRadius, 180.f, UERTelegraphComponent::Danger);
 
 	// 天井の高さを調べ、天井の少し下から落とす
 	FHitResult Hit;
@@ -69,10 +71,8 @@ void AERFallingRock::Tick(float DeltaSeconds)
 	}
 	Elapsed += DeltaSeconds;
 
-	// 予告の円は、落ちる瞬間にちょうど当たる広さになる
-	const float Grow = FMath::Clamp(Elapsed / WarnTime, 0.f, 1.f);
-	const float Width = HitRadius * 2.f / 100.f * Grow;
-	Marker->SetRelativeScale3D(FVector(Width, Width, 0.02f));
+	// 円がたまりきった瞬間に落ちてくる
+	Marker->SetFill(Elapsed / WarnTime);
 
 	const float Fall = (Elapsed - (WarnTime - FallTime)) / FallTime;
 	if (Fall >= 0.f)
@@ -90,7 +90,7 @@ void AERFallingRock::Tick(float DeltaSeconds)
 void AERFallingRock::Land()
 {
 	bLanded = true;
-	Marker->SetVisibility(false);
+	Marker->Strike();
 	Rock->SetVisibility(false);
 
 	const FVector Ground = GetActorLocation();

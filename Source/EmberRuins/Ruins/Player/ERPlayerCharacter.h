@@ -47,9 +47,26 @@ public:
 	UFUNCTION(Exec)
 	void ERSneak();
 
-	/** 小石を投げる（Q キーと同じ） */
+	/** 小石を構えて狙う（Q / 右クリックを押した時と同じ） */
+	UFUNCTION(Exec)
+	void ERAim();
+
+	/** 狙った所へ小石を投げる（Q / 右クリックを離した時と同じ） */
 	UFUNCTION(Exec)
 	void ERThrow();
+
+	/** 投げずに構えをやめる */
+	void CancelAim();
+
+	UFUNCTION(BlueprintPure, Category = "Pebble")
+	bool IsAiming() const { return bAiming; }
+
+	/** 狙っている所に落とせば、音に気づく守護者がいるか */
+	bool IsAimHeard() const { return bAimHeard; }
+
+	/** 小石が最初に当たる見込みの場所 */
+	UFUNCTION(BlueprintPure, Category = "Pebble")
+	FVector GetAimLanding() const { return AimLanding; }
 
 	/** 小石を投げられる状態か */
 	bool IsPebbleReady() const;
@@ -187,6 +204,29 @@ private:
 
 	bool bSneaking = false;
 	double PebbleReadyTime = 0.0;
+
+	/** 構えている間の、軌道の表示とカメラの寄り */
+	void UpdateAim(float DeltaSeconds);
+
+	/** 照準（画面の中央）の先へ届く投げ方を求める */
+	FVector SolveThrow(FVector& OutStart) const;
+
+	bool bAiming = false;
+	/** キーで構えたか（離した時に投げる） */
+	bool bAimByKey = false;
+	bool bAimHeard = false;
+	FVector AimLanding = FVector::ZeroVector;
+	FVector AimStart = FVector::ZeroVector;
+	FVector AimVelocity = FVector::ZeroVector;
+	float AimBlend = 0.f;
+	float BaseArmLength = 0.f;
+	FVector BaseSocketOffset = FVector::ZeroVector;
+
+	/** 軌道を示す点と、落ちる場所の円 */
+	UPROPERTY()
+	TArray<TObjectPtr<class UStaticMeshComponent>> AimDots;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<class UERTelegraphComponent> AimMarker;
 
 	/** 腰の小さな灯り。暗い所でも、足元と自分の姿が見えるようにする */
 	UPROPERTY(VisibleAnywhere, Category = "Components")

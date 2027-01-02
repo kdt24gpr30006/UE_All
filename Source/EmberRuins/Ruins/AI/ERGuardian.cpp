@@ -2,6 +2,10 @@
 
 #include "Ruins/AI/ERGuardian.h"
 #include "Ruins/Core/ERSfx.h"
+#include "Ruins/Core/ERTelegraph.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Ruins/Core/ERShapes.h"
 #include "Ruins/AI/ERGuardianController.h"
 #include "Ruins/Player/ERPlayerCharacter.h"
@@ -34,6 +38,9 @@ AERGuardian::AERGuardian()
 	EyeLight->SetCastShadows(false);
 	EyeLight->SetVisibility(false);
 
+	Telegraph = CreateDefaultSubobject<UERTelegraphComponent>(TEXT("Telegraph"));
+	Telegraph->SetupAttachment(GetCapsuleComponent());
+
 	// 石像兵: 元のメッシュは隠し、基本形で胴・頭・手足を組む（足元はカプセルの下端 -88）
 	GetMesh()->SetVisibility(false);
 	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -63,6 +70,7 @@ AERGuardian::AERGuardian()
 		Part->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *Path));
 		Part->SetMaterial(0, Stone);
 		Part->SetCastShadow(true);
+		Part->bReceivesDecals = false; // 攻撃範囲の色が体に映らないように
 		return Part;
 	};
 	AddMesh(Rig, TEXT("TorsoMesh"), TEXT("SM_Guard_Torso"));
@@ -117,21 +125,37 @@ void AERGuardian::AnimateBody(float DeltaSeconds)
 	const float ArmAmp = Speed > 5.f ? 28.f : 4.f;
 	ArmL->SetRelativeRotation(FRotator(Chase * 35.f - Swing * ArmAmp * (1.f - 0.6f * Chase), 0.f, 0.f));
 
-	// 剣の腕: 一瞬で振りかぶり、斬る時は一気に振り下ろす
-	float ArmGoal = Chase * 45.f + Swing * ArmAmp * (1.f - 0.6f * Chase);
-	float ArmSpeed = 12.f;
-	if (IsAttacking())
+	// 攻撃: 予告中は大きく構えて止まり、当たる瞬間に一気に振り抜く
+	FRotator ArmGoal(Chase * 45.f + Swing * ArmAmp * (1.f - 0.6f * Chase), 0.f, 0.f);
+	FRotator BodyGoal = FRotator::ZeroRotator;
+	float TurnSpeed = 12.f;
+	const bool bWindup = IsAttacking() && !bCharging;
+	const bool bSwing = !IsAttacking() && IsRecovering();
+	switch (bWindup || bSwing || bCharging ? LastAttack : EERGuardianAttack::None)
 	{
-		ArmGoal = 150.f;
-		ArmSpeed = 22.f;
+	case EERGuardianAttack::Sweep:
+		ArmGoal = bWindup ? FRotator(25.f, 85.f, 0.f) : FRotator(15.f, -80.f, 0.f);
+		BodyGoal = FRotator(0.f, bWindup ? 40.f : -35.f, 0.f);
+		break;
+	case EERGuardianAttack::Slam:
+		ArmGoal = FRotator(bWindup ? 150.f : 5.f, 0.f, 0.f);
+		BodyGoal = FRotator(bWindup ? 12.f : -22.f, 0.f, 0.f);
+		break;
+	case EERGuardianAttack::Charge:
+		ArmGoal = FRotator(bWindup ? -35.f : 10.f, 0.f, 0.f);
+		BodyGoal = FRotator(bWindup ? -8.f : -18.f, bWindup ? 25.f : 0.f, 0.f);
+		break;
+	default:
+		break;
 	}
-	else if (IsRecovering())
+	if (bWindup || bSwing || bCharging)
 	{
-		ArmGoal = 15.f;
-		ArmSpeed = 30.f;
+		TurnSpeed = bWindup ? 14.f : 28.f;
 	}
-	SwordArmPitch = FMath::FInterpTo(SwordArmPitch, ArmGoal, DeltaSeconds, ArmSpeed);
-	ArmR->SetRelativeRotation(FRotator(SwordArmPitch, 0.f, 0.f));
+	SwordArmRotation = FMath::RInterpTo(SwordArmRotation, ArmGoal, DeltaSeconds, TurnSpeed);
+	BodyRotation = FMath::RInterpTo(BodyRotation, BodyGoal, DeltaSeconds, TurnSpeed);
+	ArmR->SetRelativeRotation(SwordArmRotation);
+	Rig->SetRelativeRotation(BodyRotation);
 
 	// 体の上下動と、見回すような頭の動き
 	WaterSink = FMath::FInterpTo(WaterSink, WaterSources.Num() > 0 ? -WaterSinkDepth : 0.f, DeltaSeconds, 6.f);
@@ -141,7 +165,7 @@ void AERGuardian::AnimateBody(float DeltaSeconds)
 
 void AERGuardian::ApplySpeed()
 {
-	GetCharacterMovement()->MaxWalkSpeed = (bChasingNow ? ChaseSpeed : PatrolSpeed) * WaterMult;
+	GetCharacterMovement()->MaxWalkSpeed = bCharging ? ChargeSpeed : (bChasingNow ? ChaseSpeed : PatrolSpeed) * WaterMult;
 }
 
 void AERGuardian::SetWaterSlow(const AActor* Source, float Multiplier)
@@ -180,6 +204,8 @@ void AERGuardian::SetChasing(bool bChasing)
 
 	if (bChasing && !bWasChasing)
 	{
+		// 見つけた直後には突進しない
+		NextChargeTime = FMath::Max(NextChargeTime, GetWorld()->GetTimeSeconds() + 1.5);
 		// 見つかった瞬間: 画面を揺らして音を鳴らす
 		if (AERPlayerController* PlayerCtrl = Cast<AERPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
 		{
@@ -199,46 +225,214 @@ void AERGuardian::Tick(float DeltaSeconds)
 	UpdateAttack(DeltaSeconds);
 }
 
+float AERGuardian::GetWindup() const
+{
+	switch (Attack)
+	{
+	case EERGuardianAttack::Sweep:	return SweepWindup;
+	case EERGuardianAttack::Slam:	return SlamWindup;
+	default:						return ChargeWindup;
+	}
+}
+
+float AERGuardian::GetAttackProgress() const
+{
+	return IsAttacking() ? FMath::Clamp(AttackTime / GetWindup(), 0.f, 1.f) : 0.f;
+}
+
+FVector AERGuardian::GetGround() const
+{
+	return GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+}
+
 void AERGuardian::UpdateAttack(float DeltaSeconds)
 {
 	AERPlayerCharacter* Player = Cast<AERPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
 	if (!Player || Player->GetHealth()->IsDead())
 	{
-		AttackTime = -1.f;
-		return;
-	}
-
-	// イベントに頼らず、距離で毎フレーム判定する
-	const float Reach = GetCapsuleComponent()->GetScaledCapsuleRadius()
-		+ Player->GetCapsuleComponent()->GetScaledCapsuleRadius() + 60.f;
-	const FVector Delta = Player->GetActorLocation() - GetActorLocation();
-	const bool bSameHeight = FMath::Abs(Delta.Z) < 120.f;
-	const double Now = GetWorld()->GetTimeSeconds();
-
-	if (!IsAttacking())
-	{
-		if (Now >= NextContactTime && bSameHeight && Delta.Size2D() <= Reach)
+		if (IsAttacking())
 		{
-			AttackTime = 0.f;
-			ERSfx::PlayAt(this, TEXT("SW_Swing"), GetActorLocation(), 0.9f);
+			Telegraph->Hide();
+			FinishAttack(0.f);
 		}
 		return;
 	}
-
-	// 振りかぶっている間は、相手の方を向き続ける
-	AttackTime += DeltaSeconds;
-	SetActorRotation(FMath::RInterpTo(GetActorRotation(), FRotator(0.f, Delta.Rotation().Yaw, 0.f), DeltaSeconds, 6.f));
-	if (AttackTime < WindupTime)
+	if (!IsAttacking())
 	{
+		TryStartAttack(Player);
 		return;
 	}
 
-	// 斬る: まだ届く所にいれば当たる。外れても隙はできる
-	AttackTime = -1.f;
-	NextContactTime = Now + ContactCooldown;
-	RecoverUntil = Now + RecoverTime;
-	if (bSameHeight && Delta.Size2D() <= Reach + 25.f)
+	// 予告を出したら向きは変えない。範囲の外へ出れば必ず避けられる
+	AttackTime += DeltaSeconds;
+	SetActorRotation(FMath::RInterpTo(GetActorRotation(), AttackDirection.Rotation(), DeltaSeconds, 14.f));
+	Telegraph->SetFill(GetAttackProgress());
+	if (AttackTime < GetWindup())
+	{
+		return;
+	}
+	if (Attack == EERGuardianAttack::Charge)
+	{
+		UpdateCharge(DeltaSeconds, Player);
+		return;
+	}
+
+	// たまりきった: 見えている範囲の中にいれば当たる
+	const bool bSlam = Attack == EERGuardianAttack::Slam;
+	Telegraph->Strike();
+	ERSfx::PlayAt(this, bSlam ? TEXT("SW_Slam") : TEXT("SW_Swing"), GetActorLocation());
+	if (bSlam)
+	{
+		PlayImpact(GetGround() + AttackDirection * 110.f, 0.6f);
+	}
+	if (Telegraph->Contains(Player->GetActorLocation()) && FMath::Abs(Player->GetActorLocation().Z - GetActorLocation().Z) < 140.f)
 	{
 		Player->TryTakeHit(ContactDamage, this, GetActorLocation());
+	}
+	FinishAttack(bSlam ? RecoverTime * 1.6f : RecoverTime);
+}
+
+void AERGuardian::TryStartAttack(const AERPlayerCharacter* Player)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	const FVector Delta = Player->GetActorLocation() - GetActorLocation();
+	const float Distance = Delta.Size2D();
+	if (!bChasingNow || Now < NextContactTime || FMath::Abs(Delta.Z) > 120.f)
+	{
+		return;
+	}
+	const FVector Direction = Delta.GetSafeNormal2D(UE_SMALL_NUMBER, GetActorForwardVector());
+
+	if (Distance <= SweepRange * 0.65f)
+	{
+		++MeleeCount;
+		StartAttack(MeleeCount % 3 == 0 ? EERGuardianAttack::Slam : EERGuardianAttack::Sweep, Direction);
+	}
+	else if (Now >= NextChargeTime && Distance >= 400.f && Distance <= ChargeDistance * 0.95f && WaterMult >= 1.f)
+	{
+		// 相手まで遮る物がない時だけ突進する
+		const float Length = FindChargeLength(Direction);
+		if (Length >= Distance)
+		{
+			ChargeLength = Length;
+			NextChargeTime = Now + ChargeCooldown;
+			StartAttack(EERGuardianAttack::Charge, Direction);
+		}
+	}
+}
+
+float AERGuardian::FindChargeLength(const FVector& Direction) const
+{
+	// 箱の下端を足元から 47 に上げ、越えられる段差は無視する
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(GuardianCharge), false, this);
+	Params.AddIgnoredActor(UGameplayStatics::GetPlayerPawn(this, 0));
+	const FVector From = GetGround() + FVector(0.f, 0.f, 98.f);
+	FHitResult Hit;
+	if (GetWorld()->SweepSingleByChannel(Hit, From, From + Direction * ChargeDistance, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeBox(FVector(40.f, 40.f, 51.f)), Params))
+	{
+		return Hit.Distance;
+	}
+	return ChargeDistance;
+}
+
+void AERGuardian::StartAttack(EERGuardianAttack Kind, const FVector& Direction)
+{
+	Attack = Kind;
+	LastAttack = Kind;
+	AttackTime = 0.f;
+	AttackDirection = Direction;
+	const FVector Ground = GetGround();
+	switch (Kind)
+	{
+	case EERGuardianAttack::Sweep:
+		Telegraph->ShowFan(Ground, Direction, SweepRange, SweepHalfAngle, UERTelegraphComponent::Danger);
+		break;
+	case EERGuardianAttack::Slam:
+		Telegraph->ShowFan(Ground, Direction, SlamRange, 180.f, UERTelegraphComponent::Danger);
+		break;
+	default:
+		Telegraph->ShowLine(Ground, Direction, ChargeLength, ChargeHalfWidth, UERTelegraphComponent::Danger);
+		break;
+	}
+	ERSfx::PlayAt(this, TEXT("SW_Windup"), GetActorLocation());
+}
+
+void AERGuardian::UpdateCharge(float DeltaSeconds, AERPlayerCharacter* Player)
+{
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	if (!bCharging)
+	{
+		bCharging = true;
+		bChargeHit = false;
+		ChargeTime = 0.f;
+		ChargeStart = GetActorLocation();
+		// 走っている間は、摩擦で減速しないようにする
+		SavedFriction = Move->GroundFriction;
+		SavedBraking = Move->BrakingDecelerationWalking;
+		Move->GroundFriction = 0.f;
+		Move->BrakingDecelerationWalking = 0.f;
+		ApplySpeed();
+		ERSfx::PlayAt(this, TEXT("SW_Swing"), GetActorLocation());
+	}
+	else
+	{
+		ChargeTime += DeltaSeconds;
+	}
+
+	// 走り抜ける体に触れたら当たる。赤い帯の外なら当たらない
+	const FVector Delta = Player->GetActorLocation() - GetActorLocation();
+	if (!bChargeHit && Delta.Size2D() < 130.f && FMath::Abs(Delta.Z) < 140.f && Telegraph->Contains(Player->GetActorLocation()))
+	{
+		bChargeHit = Player->TryTakeHit(ContactDamage, this, GetActorLocation() - AttackDirection * 100.f);
+	}
+
+	const bool bArrived = FVector::Dist2D(ChargeStart, GetActorLocation()) >= ChargeLength - 20.f;
+	const bool bBlocked = ChargeTime > 0.1f && GetVelocity().Size2D() < 300.f;
+	if (bArrived || bBlocked || ChargeTime > ChargeLength / ChargeSpeed + 0.2f)
+	{
+		bCharging = false;
+		Move->GroundFriction = SavedFriction;
+		Move->BrakingDecelerationWalking = SavedBraking;
+		Move->Velocity = FVector::ZeroVector;
+		ApplySpeed();
+		Telegraph->Strike();
+		ERSfx::PlayAt(this, TEXT("SW_Slam"), GetActorLocation(), 0.8f);
+		PlayImpact(GetGround(), 0.4f);
+		FinishAttack(RecoverTime * 1.8f);
+		return;
+	}
+	Move->Velocity = FVector(AttackDirection.X * ChargeSpeed, AttackDirection.Y * ChargeSpeed, Move->Velocity.Z);
+}
+
+void AERGuardian::FinishAttack(float Recover)
+{
+	if (bCharging)
+	{
+		bCharging = false;
+		GetCharacterMovement()->GroundFriction = SavedFriction;
+		GetCharacterMovement()->BrakingDecelerationWalking = SavedBraking;
+		ApplySpeed();
+	}
+	Attack = EERGuardianAttack::None;
+	const double Now = GetWorld()->GetTimeSeconds();
+	RecoverUntil = Now + Recover;
+	NextContactTime = Now + FMath::Max(ContactCooldown, Recover + 0.2f);
+}
+
+void AERGuardian::PlayImpact(const FVector& Ground, float ShakeStrength)
+{
+	if (UNiagaraSystem* Dust = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/EmberRuins/FX/N_Dust.N_Dust")))
+	{
+		if (UNiagaraComponent* Fx = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Dust, Ground))
+		{
+			FTimerHandle Timer;
+			GetWorldTimerManager().SetTimer(Timer, FTimerDelegate::CreateWeakLambda(Fx, [Fx]() { Fx->Deactivate(); }), 0.35f, false);
+		}
+	}
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	AERPlayerController* PC = Cast<AERPlayerController>(UGameplayStatics::GetPlayerController(this, 0));
+	if (PC && Player && FVector::Dist(Player->GetActorLocation(), Ground) < 900.f)
+	{
+		PC->StartShake(0.25f, ShakeStrength);
 	}
 }
