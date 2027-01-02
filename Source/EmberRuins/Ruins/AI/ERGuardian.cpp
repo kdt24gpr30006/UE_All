@@ -7,6 +7,8 @@
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Ruins/Core/ERShapes.h"
+#include "Ruins/UI/ERGuardianMark.h"
+#include "Components/WidgetComponent.h"
 #include "Ruins/AI/ERGuardianController.h"
 #include "Ruins/Player/ERPlayerCharacter.h"
 #include "Ruins/Player/ERHealthComponent.h"
@@ -40,6 +42,26 @@ AERGuardian::AERGuardian()
 
 	Telegraph = CreateDefaultSubobject<UERTelegraphComponent>(TEXT("Telegraph"));
 	Telegraph->SetupAttachment(GetCapsuleComponent());
+
+	HitBox = CreateDefaultSubobject<UCapsuleComponent>(TEXT("HitBox"));
+	HitBox->SetupAttachment(GetCapsuleComponent());
+	HitBox->InitCapsuleSize(48.f, 106.f);
+	HitBox->SetRelativeLocation(FVector(0.f, 0.f, 18.f));
+	HitBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	HitBox->SetCollisionObjectType(ECC_Pawn);
+	HitBox->SetCollisionResponseToAllChannels(ECR_Ignore);
+	HitBox->SetCollisionResponseToChannel(ECC_Camera, ECR_Block); // 小石と照準だけに当たる
+	HitBox->SetGenerateOverlapEvents(false);
+	HitBox->SetCanEverAffectNavigation(false);
+
+	Mark = CreateDefaultSubobject<UWidgetComponent>(TEXT("Mark"));
+	Mark->SetupAttachment(GetCapsuleComponent());
+	Mark->SetRelativeLocation(FVector(0.f, 0.f, 135.f));
+	Mark->SetWidgetSpace(EWidgetSpace::Screen);
+	Mark->SetDrawAtDesiredSize(true);
+	Mark->SetPivot(FVector2D(0.5f, 1.f));
+	Mark->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mark->SetWidgetClass(UERGuardianMark::StaticClass());
 
 	// 石像兵: 元のメッシュは隠し、基本形で胴・頭・手足を組む（足元はカプセルの下端 -88）
 	GetMesh()->SetVisibility(false);
@@ -89,6 +111,7 @@ AERGuardian::AERGuardian()
 void AERGuardian::BeginPlay()
 {
 	Super::BeginPlay();
+	Hp = MaxHp;
 
 	// 目と胸の核を、赤く光らせる（追跡中は強くする）
 	for (UStaticMeshComponent* Part : EyeParts)
@@ -155,11 +178,14 @@ void AERGuardian::AnimateBody(float DeltaSeconds)
 	SwordArmRotation = FMath::RInterpTo(SwordArmRotation, ArmGoal, DeltaSeconds, TurnSpeed);
 	BodyRotation = FMath::RInterpTo(BodyRotation, BodyGoal, DeltaSeconds, TurnSpeed);
 	ArmR->SetRelativeRotation(SwordArmRotation);
-	Rig->SetRelativeRotation(BodyRotation);
+	// 小石が当たったら、当たった向きへのけぞる（攻撃は止まらない）
+	Flinch = FMath::Max(0.f, Flinch - DeltaSeconds * 4.f);
+	const FVector Push = FRotator(0.f, FlinchYaw, 0.f).Vector() * Flinch;
+	Rig->SetRelativeRotation(BodyRotation + FRotator(-Push.X * 14.f, 0.f, Push.Y * 14.f));
 
 	// 体の上下動と、見回すような頭の動き
 	WaterSink = FMath::FInterpTo(WaterSink, WaterSources.Num() > 0 ? -WaterSinkDepth : 0.f, DeltaSeconds, 6.f);
-	Rig->SetRelativeLocation(FVector(0.f, 0.f, WaterSink + FMath::Abs(Swing) * (Speed > 5.f ? 5.f : 0.f) + FMath::Sin(WalkPhase * 0.5f) * 1.5f));
+	Rig->SetRelativeLocation(Push * 10.f + FVector(0.f, 0.f, WaterSink + FMath::Abs(Swing) * (Speed > 5.f ? 5.f : 0.f) + FMath::Sin(WalkPhase * 0.5f) * 1.5f));
 	Head->SetRelativeRotation(FRotator(0.f, FMath::Sin(WalkPhase * 0.35f) * (bWasChasing ? 0.f : 25.f), 0.f));
 }
 
@@ -220,9 +246,79 @@ void AERGuardian::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	if (IsBroken())
+	{
+		// 前のめりに崩れ、床へ沈む
+		BreakTime += DeltaSeconds;
+		const float Fall = FMath::Square(FMath::Min(BreakTime / 0.9f, 1.f));
+		Rig->SetRelativeRotation(BodyRotation + FRotator(-80.f * Fall, 0.f, 12.f * Fall));
+		Rig->SetRelativeLocation(FVector(20.f * Fall, 0.f, WaterSink - 150.f * Fall));
+		return;
+	}
 	AnimateBody(DeltaSeconds);
-
 	UpdateAttack(DeltaSeconds);
+	UpdateMark();
+}
+
+void AERGuardian::UpdateMark()
+{
+	const AERPlayerCharacter* Player = Cast<AERPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	const AERGuardianController* Brain = Cast<AERGuardianController>(GetController());
+	UERGuardianMark* Widget = Cast<UERGuardianMark>(Mark->GetUserWidgetObject());
+	const bool bShow = Brain && Widget && Player && !Player->GetHealth()->IsDead();
+	Mark->SetVisibility(bShow);
+	if (bShow)
+	{
+		Widget->Refresh(Brain->GetState(), Brain->GetSuspicion(), Hp / MaxHp);
+	}
+}
+
+bool AERGuardian::IsHeadHeight(float WorldZ) const
+{
+	return WorldZ >= GetActorLocation().Z + 72.f;
+}
+
+void AERGuardian::TakePebbleHit(float Damage, const FVector& HitPoint, const FVector& ThrownFrom)
+{
+	if (IsBroken())
+	{
+		return;
+	}
+	Hp = FMath::Max(0.f, Hp - Damage);
+	Flinch = 1.f;
+	FlinchYaw = (GetActorLocation() - ThrownFrom).Rotation().Yaw - GetActorRotation().Yaw;
+	ERSfx::PlayAt(this, TEXT("SW_Pebble"), HitPoint, 1.3f, 3500.f);
+	SpawnDust(HitPoint, 0.12f);
+	if (IsBroken())
+	{
+		BreakApart();
+	}
+	else if (AERGuardianController* Brain = Cast<AERGuardianController>(GetController()))
+	{
+		Brain->HitFrom(ThrownFrom);
+	}
+}
+
+void AERGuardian::BreakApart()
+{
+	Telegraph->Hide();
+	FinishAttack(0.f);
+	Mark->SetVisibility(false);
+	EyeLight->SetVisibility(false);
+	for (UMaterialInstanceDynamic* Mid : EyeMids)
+	{
+		Mid->SetScalarParameterValue(TEXT("Intensity"), 0.f);
+	}
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->DisableMovement();
+	SetActorEnableCollision(false);
+	if (AController* Brain = GetController())
+	{
+		Brain->Destroy();
+	}
+	ERSfx::PlayAt(this, TEXT("SW_Crumble"), GetActorLocation(), 1.2f, 3500.f);
+	PlayImpact(GetGround(), 0.4f);
+	SetLifeSpan(1.1f);
 }
 
 float AERGuardian::GetWindup() const
@@ -419,16 +515,21 @@ void AERGuardian::FinishAttack(float Recover)
 	NextContactTime = Now + FMath::Max(ContactCooldown, Recover + 0.2f);
 }
 
-void AERGuardian::PlayImpact(const FVector& Ground, float ShakeStrength)
+void AERGuardian::SpawnDust(const FVector& Location, float Seconds)
 {
 	if (UNiagaraSystem* Dust = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/EmberRuins/FX/N_Dust.N_Dust")))
 	{
-		if (UNiagaraComponent* Fx = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Dust, Ground))
+		if (UNiagaraComponent* Fx = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Dust, Location))
 		{
 			FTimerHandle Timer;
-			GetWorldTimerManager().SetTimer(Timer, FTimerDelegate::CreateWeakLambda(Fx, [Fx]() { Fx->Deactivate(); }), 0.35f, false);
+			GetWorldTimerManager().SetTimer(Timer, FTimerDelegate::CreateWeakLambda(Fx, [Fx]() { Fx->Deactivate(); }), Seconds, false);
 		}
 	}
+}
+
+void AERGuardian::PlayImpact(const FVector& Ground, float ShakeStrength)
+{
+	SpawnDust(Ground, 0.35f);
 	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
 	AERPlayerController* PC = Cast<AERPlayerController>(UGameplayStatics::GetPlayerController(this, 0));
 	if (PC && Player && FVector::Dist(Player->GetActorLocation(), Ground) < 900.f)

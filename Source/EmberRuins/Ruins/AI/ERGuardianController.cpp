@@ -329,6 +329,18 @@ void AERGuardianController::HearNoise(const FVector& Location, float Radius)
 	}
 }
 
+void AERGuardianController::HitFrom(const FVector& Location)
+{
+	if (State == EERGuardianState::Chasing)
+	{
+		LastKnownLocation = Location;
+	}
+	else
+	{
+		Investigate(Location);
+	}
+}
+
 void AERGuardianController::Investigate(const FVector& Location)
 {
 	SetState(EERGuardianState::Searching);

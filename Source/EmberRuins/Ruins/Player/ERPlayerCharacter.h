@@ -65,6 +65,10 @@ public:
 	bool IsAimHeard() const { return bAimHeard; }
 
 	/** 小石が最初に当たる見込みの場所 */
+	/** 今の狙いで投げると、守護者の体に当たるか */
+	UFUNCTION(BlueprintPure, Category = "Pebble")
+	bool IsAimOnGuardian() const { return bAimOnGuardian; }
+
 	UFUNCTION(BlueprintPure, Category = "Pebble")
 	FVector GetAimLanding() const { return AimLanding; }
 
@@ -73,7 +77,7 @@ public:
 
 	/** 次の小石を投げられるまでの秒数 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pebble", meta = (ClampMin = "0"))
-	float PebbleCooldown = 4.f;
+	float PebbleCooldown = 1.2f;
 
 	/** 小石を投げる速さ */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pebble")
@@ -215,6 +219,7 @@ private:
 	/** キーで構えたか（離した時に投げる） */
 	bool bAimByKey = false;
 	bool bAimHeard = false;
+	bool bAimOnGuardian = false;
 	FVector AimLanding = FVector::ZeroVector;
 	FVector AimStart = FVector::ZeroVector;
 	FVector AimVelocity = FVector::ZeroVector;

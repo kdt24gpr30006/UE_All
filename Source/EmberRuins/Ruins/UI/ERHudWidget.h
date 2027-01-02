@@ -59,7 +59,7 @@ protected:
 private:
 	void ClearMessage();
 
-	/** 警戒の表示を更新する（最も警戒している守護者に合わせる） */
+	/** 忍び足と照準の表示、初めて警戒された時のヒント（？ ！ は守護者の頭の上: UERGuardianMark） */
 	void UpdateAlert();
 
 	/** 進み具合に合わせて、次にすることを返す */
@@ -73,17 +73,7 @@ private:
 	UTextBlock* AddCenterText(class UCanvasPanel* Canvas, float OffsetY, int32 Size);
 
 	UPROPERTY()
-	TObjectPtr<UTextBlock> AlertText;
-
-	UPROPERTY()
-	TObjectPtr<UProgressBar> AlertBar;
-
-	UPROPERTY()
 	TObjectPtr<UTextBlock> SneakText;
-
-	/** 守護者の攻撃の名前（床の予告と同時に出す） */
-	UPROPERTY()
-	TObjectPtr<UTextBlock> AttackText;
 
 	/** 小石を狙っている間の照準と、操作の説明 */
 	UPROPERTY()

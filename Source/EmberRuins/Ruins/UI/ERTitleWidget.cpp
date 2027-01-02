@@ -74,7 +74,7 @@ TSharedRef<SWidget> UERTitleWidget::RebuildWidget()
 			AddRow(Column, NewGame, 14.f);
 		}
 
-		AddRow(Column, MakeText(WidgetTree, TEXT("WASD: 移動　マウス: 視点　Space: ジャンプ　Shift: 走る（足音が大きい）　C: 忍び足（見つかりにくい）\nQ（長押し）: 小石を狙って投げ、守護者の気をそらす　P: ポーズと設定"), 16, FLinearColor(0.7f, 0.7f, 0.7f)), 36.f);
+		AddRow(Column, MakeText(WidgetTree, TEXT("WASD: 移動　マウス: 視点　Space: ジャンプ　Shift: 走る（足音が大きい）　C: 忍び足（見つかりにくい）\nQ（長押し）: 小石を狙って投げる（音で気をそらす、当てて削る）　P: ポーズと設定"), 16, FLinearColor(0.7f, 0.7f, 0.7f)), 36.f);
 
 		const UERRecordSave* Record = Progress ? Progress->LoadRecord() : nullptr;
 		if (Record && Record->ClearCount > 0)

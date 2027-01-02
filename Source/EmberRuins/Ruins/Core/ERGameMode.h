@@ -96,6 +96,10 @@ public:
 	void RestartGame();
 
 private:
+	/** 崩壊の時に増やす守護者の種類 */
+	UPROPERTY()
+	TSubclassOf<class AERGuardian> GuardianClass;
+
 	/**
 	 * 崩壊で帰り道を変える（アクタのタグで指定）。
 	 *   ERCollapseBlock: 崩壊後に現れて道を塞ぐ（最初は隠れている）

@@ -80,22 +80,10 @@ void UERHudWidget::NativeConstruct()
 	Center(TimerText, 0.f, 28.f);
 	Center(MessageText, 1.f, -120.f);
 
-	// 守護者の警戒（画面の中央より少し上）と、忍び足の表示
-	AlertText = AddCenterText(Canvas, -330.f, 60);
-	AlertBar = WidgetTree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(), TEXT("AlertBar"));
-	UCanvasPanelSlot* AlertSlot = Canvas->AddChildToCanvas(AlertBar);
-	AlertSlot->SetAnchors(FAnchors(0.5f, 0.5f));
-	AlertSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-	AlertSlot->SetPosition(FVector2D(0.f, -280.f));
-	AlertSlot->SetSize(FVector2D(160.f, 8.f));
-	AlertBar->SetVisibility(ESlateVisibility::Hidden);
 	SneakText = AddCenterText(Canvas, 230.f, 18);
 	SneakText->SetText(FText::FromString(TEXT("忍び足")));
 	SneakText->SetColorAndOpacity(FSlateColor(FLinearColor(0.6f, 0.8f, 1.f)));
 	SneakText->SetVisibility(ESlateVisibility::Hidden);
-	AttackText = AddCenterText(Canvas, -245.f, 26);
-	AttackText->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.35f, 0.15f)));
-	AttackText->SetVisibility(ESlateVisibility::Hidden);
 	AimText = AddCenterText(Canvas, 0.f, 26);
 	AimText->SetText(FText::FromString(TEXT("＋")));
 	AimText->SetVisibility(ESlateVisibility::Hidden);
@@ -110,7 +98,6 @@ void UERHudWidget::NativeConstruct()
 	PanelSlot->SetPosition(FVector2D(24.f, 24.f));
 	PanelSlot->SetSize(FVector2D(424.f, 236.f));
 	ERUi::StyleBar(HealthBar, FLinearColor(0.85f, 0.16f, 0.1f));
-	ERUi::StyleBar(AlertBar, FLinearColor(1.f, 0.75f, 0.1f));
 
 	StaminaBar = WidgetTree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(), TEXT("StaminaBar"));
 	StaminaBar->SetPercent(1.f);
@@ -250,7 +237,7 @@ void UERHudWidget::UpdateItems()
 
 void UERHudWidget::UpdateAlert()
 {
-	if (!AlertText || !AlertBar || !SneakText || !BoundPlayer)
+	if (!SneakText || !BoundPlayer)
 	{
 		return;
 	}
@@ -260,7 +247,6 @@ void UERHudWidget::UpdateAlert()
 	float Suspicion = 0.f;
 	bool bChased = false;
 	bool bSearching = false;
-	const AERGuardian* Attacker = nullptr;
 	for (TActorIterator<AERGuardian> It(GetWorld()); It; ++It)
 	{
 		if (const AERGuardianController* Brain = Cast<AERGuardianController>(It->GetController()))
@@ -268,10 +254,6 @@ void UERHudWidget::UpdateAlert()
 			bChased |= Brain->GetState() == EERGuardianState::Chasing;
 			bSearching |= Brain->GetState() == EERGuardianState::Searching;
 			Suspicion = FMath::Max(Suspicion, Brain->GetSuspicion());
-			if (It->IsAttacking() && (!Attacker || It->GetAttackProgress() > Attacker->GetAttackProgress()))
-			{
-				Attacker = *It;
-			}
 		}
 	}
 
@@ -281,7 +263,7 @@ void UERHudWidget::UpdateAlert()
 		if (bAlive && bChased && !Progress->bHintChaseShown)
 		{
 			Progress->bHintChaseShown = true;
-			ShowMessage(FText::FromString(TEXT("見つかった！ 床の赤い範囲から出て避け、Shift で逃げろ")), 5.f);
+			ShowMessage(FText::FromString(TEXT("見つかった！ 床の赤い範囲から出て避け、Shift で逃げろ。小石を当てれば少しずつ削れる")), 5.f);
 		}
 		else if (bAlive && !bChased && (bSearching || Suspicion > 0.2f) && !Progress->bHintAlertShown)
 		{
@@ -290,37 +272,17 @@ void UERHudWidget::UpdateAlert()
 		}
 	}
 
-	// 攻撃の名前と、当たるまでのゲージ（床の範囲が見えない時にも分かるように）
-	const bool bAttack = bAlive && Attacker;
-	AttackText->SetVisibility(bAttack ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
-	if (bAttack)
-	{
-		const EERGuardianAttack Kind = Attacker->GetAttack();
-		AttackText->SetText(FText::FromString(Kind == EERGuardianAttack::Sweep ? TEXT("なぎ払い") : (Kind == EERGuardianAttack::Slam ? TEXT("叩きつけ") : TEXT("突進"))));
-	}
-
-	// 小石の照準。音に気づく守護者がいれば橙にする
+	// 小石の照準。守護者の体に当たるなら赤、音に気づくだけなら橙にする
 	const bool bAim = bAlive && BoundPlayer->IsAiming();
 	AimText->SetVisibility(bAim ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
 	AimHelpText->SetVisibility(AimText->GetVisibility());
 	if (bAim)
 	{
-		const FSlateColor AimColor(BoundPlayer->IsAimHeard() ? FLinearColor(1.f, 0.55f, 0.1f) : FLinearColor(0.7f, 0.9f, 1.f));
+		const bool bHits = BoundPlayer->IsAimOnGuardian();
+		const FSlateColor AimColor(bHits ? FLinearColor(1.f, 0.15f, 0.08f) : BoundPlayer->IsAimHeard() ? FLinearColor(1.f, 0.55f, 0.1f) : FLinearColor(0.7f, 0.9f, 1.f));
 		AimText->SetColorAndOpacity(AimColor);
 		AimHelpText->SetColorAndOpacity(AimColor);
-		AimHelpText->SetText(FText::FromString(BoundPlayer->IsAimHeard() ? TEXT("守護者に音が届く　離す: 投げる　Shift: やめる") : TEXT("離す: 投げる　Shift: やめる")));
-	}
-
-	const bool bShow = bAlive && (bChased || bSearching || Suspicion > 0.01f);
-	AlertText->SetVisibility(bShow ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
-	AlertBar->SetVisibility(bShow && (bAttack || (!bChased && Suspicion > 0.01f)) ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
-	if (bShow)
-	{
-		const FLinearColor Color = bChased ? FLinearColor(1.f, 0.12f, 0.05f) : FLinearColor(1.f, 0.75f, 0.1f);
-		AlertText->SetText(FText::FromString(bChased ? TEXT("！") : TEXT("？")));
-		AlertText->SetColorAndOpacity(FSlateColor(Color));
-		AlertBar->SetPercent(bAttack ? Attacker->GetAttackProgress() : Suspicion);
-		AlertBar->SetFillColorAndOpacity(Color);
+		AimHelpText->SetText(FText::FromString(bHits ? TEXT("守護者に当たる（頭は 2 倍）　離す: 投げる　Shift: やめる") : BoundPlayer->IsAimHeard() ? TEXT("守護者に音が届く　離す: 投げる　Shift: やめる") : TEXT("離す: 投げる　Shift: やめる")));
 	}
 }
 

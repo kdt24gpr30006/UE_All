@@ -1,4 +1,4 @@
-// EmberRuins - 小石（投げて音を立て、守護者をおびき寄せる）
+// EmberRuins - 小石（音で守護者をおびき寄せる。当てれば少し削れる）
 
 #pragma once
 
@@ -18,6 +18,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pebble")
 	float NoiseRadius = 1300.f;
 
+	/** 守護者に当てた時に削る量。頭なら HeadMultiplier 倍 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pebble")
+	float Damage = 10.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pebble")
+	float HeadMultiplier = 2.f;
+
 	/** この向きと速さで投げる */
 	void Throw(const FVector& Velocity);
 
@@ -34,6 +40,9 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<class UProjectileMovementComponent> Movement;
 
-	/** 音で呼び寄せるのは、最初に当たった 1 回だけ */
+	/** 投げた場所（当てられた守護者が向かう） */
+	FVector ThrownFrom = FVector::ZeroVector;
+
+	/** 音も攻撃も、最初に当たった 1 回だけ */
 	bool bNoiseMade = false;
 };

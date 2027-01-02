@@ -28,6 +28,9 @@ public:
 	/** 物音がした。Radius 以内で、追跡中でなければ、調べに行く */
 	void HearNoise(const FVector& Location, float Radius);
 
+	/** 小石を当てられた: 投げられた場所へ向かう（追跡中は、その場所を覚える） */
+	void HitFrom(const FVector& Location);
+
 	virtual void Tick(float DeltaSeconds) override;
 
 protected:

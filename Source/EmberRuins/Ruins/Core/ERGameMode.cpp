@@ -47,6 +47,13 @@ void AERGameMode::BeginPlay()
 	}
 	TotalCoins = CoinIds.Num();
 
+	// 崩壊の時に増やす守護者の種類（それまでに全員倒されていても出せるように覚えておく）
+	for (TActorIterator<AERGuardian> It(GetWorld()); It; ++It)
+	{
+		GuardianClass = It->GetClass();
+		break;
+	}
+
 	// 崩壊後に現れる物（障害物、出口の光など）は、最初は隠しておく
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
@@ -59,13 +66,6 @@ void AERGameMode::BeginPlay()
 
 void AERGameMode::ApplyCollapseChanges()
 {
-	const AERGuardian* Template = nullptr;
-	for (TActorIterator<AERGuardian> It(GetWorld()); It; ++It)
-	{
-		Template = *It;
-		break;
-	}
-
 	TArray<AActor*> Ambush;
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
@@ -83,7 +83,7 @@ void AERGameMode::ApplyCollapseChanges()
 		}
 	}
 
-	if (!Template)
+	if (!GuardianClass)
 	{
 		return;
 	}
@@ -91,7 +91,7 @@ void AERGameMode::ApplyCollapseChanges()
 	{
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-		GetWorld()->SpawnActor<AERGuardian>(Template->GetClass(), Point->GetActorLocation() + FVector(0.f, 0.f, 100.f), Point->GetActorRotation(), Params);
+		GetWorld()->SpawnActor<AERGuardian>(GuardianClass, Point->GetActorLocation() + FVector(0.f, 0.f, 100.f), Point->GetActorRotation(), Params);
 	}
 }
 

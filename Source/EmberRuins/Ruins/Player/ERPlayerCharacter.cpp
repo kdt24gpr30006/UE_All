@@ -447,6 +447,7 @@ void AERPlayerCharacter::CancelAim()
 	}
 	bAiming = false;
 	bAimHeard = false;
+	bAimOnGuardian = false;
 	bUseControllerRotationYaw = false;
 	GetCharacterMovement()->bOrientRotationToMovement = true;
 	AimMarker->Hide();
@@ -513,14 +514,16 @@ void AERPlayerCharacter::UpdateAim(float DeltaSeconds)
 	const bool bHit = UGameplayStatics::PredictProjectilePath(this, Params, Path);
 	AimLanding = bHit ? Path.HitResult.ImpactPoint : Path.LastTraceDestination.Location;
 
-	// 落とした音が届く守護者がいれば、円と点を橙にする
+	bAimOnGuardian = bHit && Cast<AERGuardian>(Path.HitResult.GetActor()) != nullptr;
+
+	// 体に当たるなら赤、落とした音が届く守護者がいれば橙にする
 	const float Radius = GetDefault<AERPebble>()->NoiseRadius;
 	bAimHeard = false;
 	for (TActorIterator<AERGuardian> It(GetWorld()); It; ++It)
 	{
-		bAimHeard |= FVector::Dist(It->GetActorLocation(), AimLanding) <= Radius;
+		bAimHeard |= !It->IsBroken() && FVector::Dist(It->GetActorLocation(), AimLanding) <= Radius;
 	}
-	const FLinearColor Color = bAimHeard ? FLinearColor(1.f, 0.45f, 0.05f) : FLinearColor(0.15f, 0.6f, 1.f);
+	const FLinearColor Color = bAimOnGuardian ? FLinearColor(1.f, 0.06f, 0.03f) : bAimHeard ? FLinearColor(1.f, 0.45f, 0.05f) : FLinearColor(0.15f, 0.6f, 1.f);
 
 	const int32 Points = Path.PathData.Num();
 	for (int32 i = 0; i < AimDots.Num(); ++i)
@@ -540,7 +543,7 @@ void AERPlayerCharacter::UpdateAim(float DeltaSeconds)
 			DotMid->SetVectorParameterValue(TEXT("Color"), Color);
 		}
 	}
-	if (bHit && Path.HitResult.ImpactNormal.Z > 0.6f)
+	if (bHit && !bAimOnGuardian && Path.HitResult.ImpactNormal.Z > 0.6f)
 	{
 		AimMarker->ShowFan(AimLanding, FVector::ForwardVector, 55.f, 180.f, Color);
 		AimMarker->SetFill(1.f);

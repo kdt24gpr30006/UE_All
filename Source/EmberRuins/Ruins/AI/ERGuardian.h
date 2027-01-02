@@ -7,6 +7,8 @@
 #include "Ruins/Core/ERTypes.h"
 class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
+class UWidgetComponent;
+class UCapsuleComponent;
 
 #include "ERGuardian.generated.h"
 
@@ -68,6 +70,22 @@ public:
 	/** 見失ってから、探索を諦めて巡回へ戻るまでの時間（秒） */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian")
 	float SearchTime = 4.f;
+
+	/** 体力。小石を当てて少しずつ削れる */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian", meta = (ClampMin = "1"))
+	float MaxHp = 100.f;
+
+	UFUNCTION(BlueprintPure, Category = "Guardian")
+	float GetHp() const { return Hp; }
+
+	UFUNCTION(BlueprintPure, Category = "Guardian")
+	bool IsBroken() const { return Hp <= 0.f; }
+
+	/** その高さは頭か（頭に当てると大きく削れる） */
+	bool IsHeadHeight(float WorldZ) const;
+
+	/** 小石が当たった。0 になると崩れて消える */
+	void TakePebbleHit(float Damage, const FVector& HitPoint, const FVector& ThrownFrom);
 
 	/** 状態が変わった時（見た目や効果音の追加用） */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Guardian")
@@ -159,8 +177,25 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<class UERTelegraphComponent> Telegraph;
 
+	/** 小石が当たる範囲。カプセルより高く、頭まで覆う */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UCapsuleComponent> HitBox;
+
+	/** 頭の上の ？ ！ と体力 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UWidgetComponent> Mark;
+
 private:
 	void AnimateBody(float DeltaSeconds);
+	void UpdateMark();
+	/** 体力が無くなった: 床へ崩れ落ちて消える */
+	void BreakApart();
+
+	float Hp = 100.f;
+	/** 小石でのけぞる強さ 1..0 と、その向き */
+	float Flinch = 0.f;
+	float FlinchYaw = 0.f;
+	float BreakTime = 0.f;
 
 	void ApplySpeed();
 
@@ -204,6 +239,7 @@ private:
 	float GetWindup() const;
 	/** まっすぐ突進できる距離（壁や岩の手前まで） */
 	float FindChargeLength(const FVector& Direction) const;
+	void SpawnDust(const FVector& Location, float Seconds);
 	/** 剣や体が床を打った時の、砂煙と揺れ */
 	void PlayImpact(const FVector& Ground, float ShakeStrength);
 	FVector GetGround() const;

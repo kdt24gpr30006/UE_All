@@ -24,6 +24,7 @@ AERPebble::AERPebble()
 	Sphere->SetCollisionResponseToAllChannels(ECR_Ignore);
 	Sphere->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
 	Sphere->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
+	Sphere->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block); // 守護者の体
 	SetRootComponent(Sphere);
 
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
@@ -45,6 +46,12 @@ AERPebble::AERPebble()
 
 void AERPebble::Throw(const FVector& Velocity)
 {
+	ThrownFrom = GetActorLocation();
+	if (AActor* Thrower = GetOwner())
+	{
+		ThrownFrom = Thrower->GetActorLocation();
+		Sphere->IgnoreActorWhenMoving(Thrower, true);
+	}
 	Movement->Velocity = Velocity;
 	Movement->UpdateComponentVelocity();
 }
@@ -56,9 +63,21 @@ void AERPebble::HandleBounce(const FHitResult& Hit, const FVector& ImpactVelocit
 		return;
 	}
 	bNoiseMade = true;
-	ERSfx::PlayAt(this, TEXT("SW_Pebble"), GetActorLocation(), 1.f, 3000.f);
+	AERGuardian* Struck = Cast<AERGuardian>(Hit.GetActor());
+	if (Struck)
+	{
+		Struck->TakePebbleHit(Damage * (Struck->IsHeadHeight(Hit.ImpactPoint.Z) ? HeadMultiplier : 1.f), Hit.ImpactPoint, ThrownFrom);
+	}
+	else
+	{
+		ERSfx::PlayAt(this, TEXT("SW_Pebble"), GetActorLocation(), 1.f, 3000.f);
+	}
 	for (TActorIterator<AERGuardian> It(GetWorld()); It; ++It)
 	{
+		if (*It == Struck)
+		{
+			continue;
+		}
 		if (AERGuardianController* Brain = Cast<AERGuardianController>(It->GetController()))
 		{
 			Brain->HearNoise(GetActorLocation(), NoiseRadius);
