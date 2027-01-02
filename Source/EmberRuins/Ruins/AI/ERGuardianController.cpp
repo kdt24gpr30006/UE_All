@@ -107,8 +107,8 @@ void AERGuardianController::Tick(float DeltaSeconds)
 		return;
 	}
 
-	// 攻撃を当てた直後は動かない
-	if (Guardian->IsRecovering())
+	// 斬りかかっている間と、その直後は動かない
+	if (Guardian->IsAttacking() || Guardian->IsRecovering())
 	{
 		StopMovement();
 		return;
@@ -319,6 +319,14 @@ bool AERGuardianController::CanHear(const AERPlayerCharacter* Player) const
 	Params.AddIgnoredActor(Player);
 	const bool bWall = GetWorld()->LineTraceSingleByChannel(Hit, Ear, Player->GetActorLocation(), ECC_Camera, Params);
 	return !bWall || Distance <= Radius * 0.5f;
+}
+
+void AERGuardianController::HearNoise(const FVector& Location, float Radius)
+{
+	if (Guardian && State != EERGuardianState::Chasing && FVector::Dist(Guardian->GetActorLocation(), Location) <= Radius)
+	{
+		Investigate(Location);
+	}
 }
 
 void AERGuardianController::Investigate(const FVector& Location)

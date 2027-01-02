@@ -6,6 +6,7 @@
 #include "Ruins/Core/ERSfx.h"
 #include "Ruins/AI/ERGuardian.h"
 #include "Ruins/AI/ERGuardianController.h"
+#include "Ruins/Gimmicks/ERLever.h"
 #include "EngineUtils.h"
 #include "Ruins/Player/ERPlayerCharacter.h"
 #include "Ruins/Player/ERHealthComponent.h"
@@ -60,6 +61,23 @@ void UERHudWidget::NativeConstruct()
 		TimerColor = TimerText->GetColorAndOpacity();
 	}
 
+	// 目的とメッセージは、画面の中央にそろえる
+	auto Center = [](UTextBlock* Text, float AnchorY, float OffsetY)
+	{
+		if (UCanvasPanelSlot* TextSlot = Text ? Cast<UCanvasPanelSlot>(Text->Slot) : nullptr)
+		{
+			TextSlot->SetAutoSize(true);
+			TextSlot->SetAnchors(FAnchors(0.5f, AnchorY));
+			TextSlot->SetAlignment(FVector2D(0.5f, AnchorY));
+			TextSlot->SetPosition(FVector2D(0.f, OffsetY));
+			Text->SetJustification(ETextJustify::Center);
+			Text->SetShadowOffset(FVector2D(1.5f, 1.5f));
+			Text->SetShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.8f));
+		}
+	};
+	Center(TimerText, 0.f, 28.f);
+	Center(MessageText, 1.f, -120.f);
+
 	// 守護者の警戒（画面の中央より少し上）と、忍び足の表示
 	AlertText = AddCenterText(Canvas, -330.f, 60);
 	AlertBar = WidgetTree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(), TEXT("AlertBar"));
@@ -112,6 +130,7 @@ void UERHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	}
 
 	UpdateAlert();
+	UpdateItems();
 
 	if (!TimerText)
 	{
@@ -132,17 +151,8 @@ void UERHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	}
 	else if (GameMode && GameMode->HasTreasure() == false)
 	{
-		// 目的を常に表示する（何をするゲームか分かるように）
-		const int32 Relics = BoundPlayer ? BoundPlayer->GetInventory()->GetRelicCount() : 0;
-		const bool bNoKeys = BoundPlayer && BoundPlayer->GetInventory()->GetOwnedKeys().Num() == 0;
-		FString Objective = Relics < 3
-			? FString::Printf(TEXT("目的: 遺物を集めて宝箱を開けよ（%d / 3）"), Relics)
-			: FString(TEXT("目的: 奥の宝箱を開けよ"));
-		if (bNoKeys && Relics == 0)
-		{
-			Objective += TEXT("\n扉を開ける鍵を探せ（光の柱が目印）");
-		}
-		TimerText->SetText(FText::FromString(Objective));
+		// 目的を常に表示する（次に何をするか分かるように）
+		TimerText->SetText(FText::FromString(GetObjective()));
 	}
 }
 
@@ -160,6 +170,61 @@ UTextBlock* UERHudWidget::AddCenterText(UCanvasPanel* Canvas, float OffsetY, int
 	TextSlot->SetAlignment(FVector2D(0.5f, 0.5f));
 	TextSlot->SetPosition(FVector2D(0.f, OffsetY));
 	return Text;
+}
+
+FString UERHudWidget::GetObjective() const
+{
+	if (!BoundPlayer)
+	{
+		return FString();
+	}
+	const UERInventoryComponent* Inventory = BoundPlayer->GetInventory();
+	const int32 Relics = Inventory->GetRelicCount();
+	FString Next;
+	if (!Inventory->HasKey(EERKeyType::Stone))
+	{
+		Next = TEXT("光の柱の下で、石の鍵を手に入れよ");
+	}
+	else if (!Inventory->HasKey(EERKeyType::Bronze))
+	{
+		bool bLeverDone = true;
+		for (TActorIterator<AERLever> It(GetWorld()); It; ++It)
+		{
+			bLeverDone &= It->IsActivated();
+		}
+		Next = bLeverDone ? TEXT("水路の北の小部屋で、青銅の鍵を手に入れよ") : TEXT("青い紋章の扉の先、水路でレバーを探せ");
+	}
+	else if (!Inventory->HasKey(EERKeyType::Gold))
+	{
+		Next = TEXT("赤銅の紋章の扉の先で、黄金の鍵を手に入れよ");
+	}
+	else
+	{
+		Next = Relics < 3 ? TEXT("残りの遺物を探せ（青白い水晶）") : TEXT("金の紋章の扉の先で、宝を手に入れよ");
+	}
+	return Next;
+}
+
+void UERHudWidget::UpdateItems()
+{
+	const UERGameInstance* Progress = Cast<UERGameInstance>(GetGameInstance());
+	const AERGameMode* GameMode = GetWorld()->GetAuthGameMode<AERGameMode>();
+	if (!KeysText || !BoundPlayer || !Progress || !GameMode)
+	{
+		return;
+	}
+	FString Keys;
+	for (const EERKeyType Key : BoundPlayer->GetInventory()->GetOwnedKeys())
+	{
+		Keys += ERKeyDisplayName(Key) + TEXT(" ");
+	}
+	const FString Items = FString::Printf(TEXT("鍵: %s\n金貨: %d / %d\n小石 [Q]: %s"), Keys.IsEmpty() ? TEXT("なし") : *Keys,
+		Progress->CollectedCoinIds.Num(), GameMode->GetTotalCoins(), BoundPlayer->IsPebbleReady() ? TEXT("投げられる") : TEXT("拾っている…"));
+	if (Items != ItemsShown)
+	{
+		ItemsShown = Items;
+		KeysText->SetText(FText::FromString(Items));
+	}
 }
 
 void UERHudWidget::UpdateAlert()
@@ -181,6 +246,21 @@ void UERHudWidget::UpdateAlert()
 			bChased |= Brain->GetState() == EERGuardianState::Chasing;
 			bSearching |= Brain->GetState() == EERGuardianState::Searching;
 			Suspicion = FMath::Max(Suspicion, Brain->GetSuspicion());
+		}
+	}
+
+	// 初めて警戒された時と、初めて追われた時だけ、対処の仕方を教える
+	if (UERGameInstance* Progress = Cast<UERGameInstance>(GetGameInstance()))
+	{
+		if (bAlive && bChased && !Progress->bHintChaseShown)
+		{
+			Progress->bHintChaseShown = true;
+			ShowMessage(FText::FromString(TEXT("見つかった！ Shift で走って、柱や壁の陰に隠れろ")), 5.f);
+		}
+		else if (bAlive && !bChased && (bSearching || Suspicion > 0.2f) && !Progress->bHintAlertShown)
+		{
+			Progress->bHintAlertShown = true;
+			ShowMessage(FText::FromString(TEXT("守護者が警戒している。C で忍び足、Q で小石を投げて気をそらせる")), 6.f);
 		}
 	}
 
@@ -242,15 +322,5 @@ void UERHudWidget::HandleInventoryChanged()
 	if (RelicText)
 	{
 		RelicText->SetText(FText::FromString(FString::Printf(TEXT("遺物 %d / 3"), Inventory->GetRelicCount())));
-	}
-
-	if (KeysText)
-	{
-		FString KeyString;
-		for (const EERKeyType Key : Inventory->GetOwnedKeys())
-		{
-			KeyString += ERKeyDisplayName(Key) + TEXT(" ");
-		}
-		KeysText->SetText(FText::FromString(KeyString.IsEmpty() ? TEXT("鍵: なし") : TEXT("鍵: ") + KeyString));
 	}
 }

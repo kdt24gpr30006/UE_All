@@ -41,9 +41,6 @@ AERGuardian::AERGuardian()
 	USceneComponent* Root = GetCapsuleComponent();
 	Rig = CreateDefaultSubobject<USceneComponent>(TEXT("Rig"));
 	Rig->SetupAttachment(Root);
-	UMaterialInterface* Stone = ERShapes::FindMaterial(TEXT("/Game/EmberRuins/Materials/MI_RS_Pillar.MI_RS_Pillar"));
-	UMaterialInterface* Dark = ERShapes::FindMaterial(TEXT("/Game/EmberRuins/Materials/MI_RS_Dark.MI_RS_Dark"));
-
 	auto MakePivot = [this](const TCHAR* Name, const FVector& Loc)
 	{
 		USceneComponent* Pivot = CreateDefaultSubobject<USceneComponent>(Name);
@@ -57,18 +54,25 @@ AERGuardian::AERGuardian()
 	ArmR = MakePivot(TEXT("ArmR"), FVector(0.f, 52.f, 70.f));
 	Head = MakePivot(TEXT("HeadPivot"), FVector(8.f, 0.f, 82.f));
 
-	ERShapes::AddPart(this, LegL, TEXT("LegLMesh"), EShape::Cube, FVector(0.f, 0.f, -39.f), FRotator::ZeroRotator, FVector(0.3f, 0.3f, 0.78f), Dark);
-	ERShapes::AddPart(this, LegR, TEXT("LegRMesh"), EShape::Cube, FVector(0.f, 0.f, -39.f), FRotator::ZeroRotator, FVector(0.3f, 0.3f, 0.78f), Dark);
-	ERShapes::AddPart(this, ArmL, TEXT("ArmLMesh"), EShape::Cube, FVector(0.f, 0.f, -36.f), FRotator::ZeroRotator, FVector(0.24f, 0.24f, 0.8f), Stone);
-	ERShapes::AddPart(this, ArmR, TEXT("ArmRMesh"), EShape::Cube, FVector(0.f, 0.f, -36.f), FRotator::ZeroRotator, FVector(0.24f, 0.24f, 0.8f), Stone);
-	ERShapes::AddPart(this, ArmL, TEXT("FistL"), EShape::Sphere, FVector(0.f, 0.f, -80.f), FRotator::ZeroRotator, FVector(0.32f, 0.32f, 0.32f), Stone);
-	ERShapes::AddPart(this, ArmR, TEXT("FistR"), EShape::Sphere, FVector(0.f, 0.f, -80.f), FRotator::ZeroRotator, FVector(0.32f, 0.32f, 0.32f), Stone);
-	ERShapes::AddPart(this, Rig, TEXT("Torso"), EShape::Cube, FVector(0.f, 0.f, 36.f), FRotator::ZeroRotator, FVector(0.62f, 0.86f, 0.92f), Stone);
-	ERShapes::AddPart(this, Rig, TEXT("Hips"), EShape::Cube, FVector(0.f, 0.f, -2.f), FRotator::ZeroRotator, FVector(0.5f, 0.7f, 0.22f), Dark);
-	ERShapes::AddPart(this, Rig, TEXT("ShoulderL"), EShape::Sphere, FVector(0.f, -52.f, 70.f), FRotator::ZeroRotator, FVector(0.4f, 0.4f, 0.4f), Stone);
-	ERShapes::AddPart(this, Rig, TEXT("ShoulderR"), EShape::Sphere, FVector(0.f, 52.f, 70.f), FRotator::ZeroRotator, FVector(0.4f, 0.4f, 0.4f), Stone);
-	ERShapes::AddPart(this, Head, TEXT("HeadMesh"), EShape::Cube, FVector(0.f, 0.f, 16.f), FRotator::ZeroRotator, FVector(0.44f, 0.44f, 0.4f), Stone);
-	ERShapes::AddPart(this, Head, TEXT("Horn"), EShape::Cone, FVector(0.f, 0.f, 46.f), FRotator::ZeroRotator, FVector(0.16f, 0.16f, 0.3f), Dark);
+	// 鎧をまとった石の兵士。右手に剣、左手に盾を持つ
+	UMaterialInterface* Stone = ERShapes::FindMaterial(TEXT("/Game/EmberRuins/Materials/MI_Statue.MI_Statue"));
+	auto AddMesh = [this, Stone](USceneComponent* Parent, const TCHAR* Name, const TCHAR* MeshName, const FVector& Loc = FVector::ZeroVector)
+	{
+		UStaticMeshComponent* Part = ERShapes::AddPart(this, Parent, Name, EShape::Cube, Loc, FRotator::ZeroRotator, FVector::OneVector, nullptr);
+		const FString Path = FString::Printf(TEXT("/Game/EmberRuins/Meshes/%s.%s"), MeshName, MeshName);
+		Part->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *Path));
+		Part->SetMaterial(0, Stone);
+		Part->SetCastShadow(true);
+		return Part;
+	};
+	AddMesh(Rig, TEXT("TorsoMesh"), TEXT("SM_Guard_Torso"));
+	AddMesh(Head, TEXT("HelmetMesh"), TEXT("SM_Guard_Head"));
+	AddMesh(ArmL, TEXT("ArmLeftMesh"), TEXT("SM_Guard_Arm"));
+	AddMesh(ArmR, TEXT("ArmRightMesh"), TEXT("SM_Guard_Arm"));
+	AddMesh(LegL, TEXT("LegLeftMesh"), TEXT("SM_Guard_Leg"));
+	AddMesh(LegR, TEXT("LegRightMesh"), TEXT("SM_Guard_Leg"));
+	AddMesh(ArmR, TEXT("SwordMesh"), TEXT("SM_Guard_Sword"), FVector(4.f, 0.f, -80.f));
+	AddMesh(ArmL, TEXT("ShieldMesh"), TEXT("SM_Guard_Shield"), FVector(0.f, -18.f, -56.f));
 	EyeParts.Add(ERShapes::AddPart(this, Head, TEXT("EyeL"), EShape::Sphere, FVector(22.f, -10.f, 20.f), FRotator::ZeroRotator, FVector(0.1f, 0.1f, 0.1f), nullptr));
 	EyeParts.Add(ERShapes::AddPart(this, Head, TEXT("EyeR"), EShape::Sphere, FVector(22.f, 10.f, 20.f), FRotator::ZeroRotator, FVector(0.1f, 0.1f, 0.1f), nullptr));
 	EyeParts.Add(ERShapes::AddPart(this, Rig, TEXT("Core"), EShape::Sphere, FVector(30.f, 0.f, 45.f), FRotator::ZeroRotator, FVector(0.2f, 0.2f, 0.2f), nullptr));
@@ -108,12 +112,26 @@ void AERGuardian::AnimateBody(float DeltaSeconds)
 	LegL->SetRelativeRotation(FRotator(Swing * LegAmp, 0.f, 0.f));
 	LegR->SetRelativeRotation(FRotator(-Swing * LegAmp, 0.f, 0.f));
 
-	// 追跡中は両腕を前へ突き出し、巡回中は腕を振る
+	// 追跡中は盾を構え、巡回中は腕を振る
 	const float Chase = bWasChasing ? 1.f : 0.f;
 	const float ArmAmp = Speed > 5.f ? 28.f : 4.f;
-	const float ArmBase = Chase * 75.f;
-	ArmL->SetRelativeRotation(FRotator(ArmBase - Swing * ArmAmp, 0.f, 0.f));
-	ArmR->SetRelativeRotation(FRotator(ArmBase + Swing * ArmAmp, 0.f, 0.f));
+	ArmL->SetRelativeRotation(FRotator(Chase * 35.f - Swing * ArmAmp * (1.f - 0.6f * Chase), 0.f, 0.f));
+
+	// 剣の腕: 一瞬で振りかぶり、斬る時は一気に振り下ろす
+	float ArmGoal = Chase * 45.f + Swing * ArmAmp * (1.f - 0.6f * Chase);
+	float ArmSpeed = 12.f;
+	if (IsAttacking())
+	{
+		ArmGoal = 150.f;
+		ArmSpeed = 22.f;
+	}
+	else if (IsRecovering())
+	{
+		ArmGoal = 15.f;
+		ArmSpeed = 30.f;
+	}
+	SwordArmPitch = FMath::FInterpTo(SwordArmPitch, ArmGoal, DeltaSeconds, ArmSpeed);
+	ArmR->SetRelativeRotation(FRotator(SwordArmPitch, 0.f, 0.f));
 
 	// 体の上下動と、見回すような頭の動き
 	WaterSink = FMath::FInterpTo(WaterSink, WaterSources.Num() > 0 ? -WaterSinkDepth : 0.f, DeltaSeconds, 6.f);
@@ -178,28 +196,49 @@ void AERGuardian::Tick(float DeltaSeconds)
 
 	AnimateBody(DeltaSeconds);
 
-	// 接触ダメージ: イベントに頼らず、距離で毎フレーム判定する
-	const double Now = GetWorld()->GetTimeSeconds();
-	if (Now < NextContactTime)
-	{
-		return;
-	}
+	UpdateAttack(DeltaSeconds);
+}
 
+void AERGuardian::UpdateAttack(float DeltaSeconds)
+{
 	AERPlayerCharacter* Player = Cast<AERPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
 	if (!Player || Player->GetHealth()->IsDead())
 	{
+		AttackTime = -1.f;
 		return;
 	}
 
+	// イベントに頼らず、距離で毎フレーム判定する
 	const float Reach = GetCapsuleComponent()->GetScaledCapsuleRadius()
 		+ Player->GetCapsuleComponent()->GetScaledCapsuleRadius() + 60.f;
 	const FVector Delta = Player->GetActorLocation() - GetActorLocation();
-	if (Delta.Size2D() <= Reach && FMath::Abs(Delta.Z) < 120.f)
+	const bool bSameHeight = FMath::Abs(Delta.Z) < 120.f;
+	const double Now = GetWorld()->GetTimeSeconds();
+
+	if (!IsAttacking())
 	{
-		if (Player->TryTakeHit(ContactDamage, this, GetActorLocation()))
+		if (Now >= NextContactTime && bSameHeight && Delta.Size2D() <= Reach)
 		{
-			NextContactTime = Now + ContactCooldown;
-			RecoverUntil = Now + RecoverTime;
+			AttackTime = 0.f;
+			ERSfx::PlayAt(this, TEXT("SW_Swing"), GetActorLocation(), 0.9f);
 		}
+		return;
+	}
+
+	// 振りかぶっている間は、相手の方を向き続ける
+	AttackTime += DeltaSeconds;
+	SetActorRotation(FMath::RInterpTo(GetActorRotation(), FRotator(0.f, Delta.Rotation().Yaw, 0.f), DeltaSeconds, 6.f));
+	if (AttackTime < WindupTime)
+	{
+		return;
+	}
+
+	// 斬る: まだ届く所にいれば当たる。外れても隙はできる
+	AttackTime = -1.f;
+	NextContactTime = Now + ContactCooldown;
+	RecoverUntil = Now + RecoverTime;
+	if (bSameHeight && Delta.Size2D() <= Reach + 25.f)
+	{
+		Player->TryTakeHit(ContactDamage, this, GetActorLocation());
 	}
 }

@@ -28,6 +28,9 @@ private:
 	/** クリア画面に、時間・金貨・ランク・自己ベストを表示する */
 	void AddRunResult();
 
+	/** 見出しを中央にそろえ、背景を暗くして文字を読みやすくする */
+	void ArrangeTitle();
+
 	UFUNCTION()
 	void HandleRestartClicked();
 

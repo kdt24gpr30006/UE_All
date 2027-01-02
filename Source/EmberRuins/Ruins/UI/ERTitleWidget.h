@@ -18,10 +18,17 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Title")
 	FEROnTitleStart OnStart;
 
+	/** 「はじめから」が押された時（続きのセーブがある場合だけ出る） */
+	UPROPERTY(BlueprintAssignable, Category = "Title")
+	FEROnTitleStart OnNewGame;
+
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 
 private:
 	UFUNCTION()
 	void HandleStartClicked();
+
+	UFUNCTION()
+	void HandleNewGameClicked();
 };

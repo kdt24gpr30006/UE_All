@@ -5,6 +5,7 @@
 #include "Ruins/Core/ERGameInstance.h"
 #include "Ruins/Core/ERRecordSave.h"
 #include "Components/CanvasPanel.h"
+#include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/PanelWidget.h"
 #include "Components/CanvasPanelSlot.h"
@@ -15,6 +16,7 @@
 void UERResultWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+	ArrangeTitle();
 	AddRunResult();
 
 	if (RestartButton)
@@ -44,6 +46,37 @@ void UERResultWidget::NativeConstruct()
 			}
 		}
 	}
+}
+
+void UERResultWidget::ArrangeTitle()
+{
+	UCanvasPanel* Canvas = WidgetTree ? Cast<UCanvasPanel>(WidgetTree->RootWidget) : nullptr;
+	if (!Canvas)
+	{
+		return;
+	}
+	for (UWidget* Child : Canvas->GetAllChildren())
+	{
+		UTextBlock* Title = Cast<UTextBlock>(Child);
+		UCanvasPanelSlot* TitleSlot = Title ? Cast<UCanvasPanelSlot>(Title->Slot) : nullptr;
+		if (TitleSlot)
+		{
+			FSlateFontInfo Font = Title->GetFont();
+			Font.Size = 64;
+			Title->SetFont(Font);
+			Title->SetJustification(ETextJustify::Center);
+			TitleSlot->SetAutoSize(true);
+			TitleSlot->SetAnchors(FAnchors(0.5f, 0.5f));
+			TitleSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+			TitleSlot->SetPosition(FVector2D(0.f, -170.f));
+		}
+	}
+	UBorder* Shade = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+	Shade->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.6f));
+	UCanvasPanelSlot* ShadeSlot = Canvas->AddChildToCanvas(Shade);
+	ShadeSlot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
+	ShadeSlot->SetOffsets(FMargin(0.f));
+	ShadeSlot->SetZOrder(-10);
 }
 
 void UERResultWidget::AddRunResult()

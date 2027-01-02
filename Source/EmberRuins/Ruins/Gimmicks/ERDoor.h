@@ -74,4 +74,8 @@ private:
 
 	bool bOpen = false;
 	float CurrentYaw = 0.f;
+
+	/** 扉の両面の紋章。必要な鍵の色で光る（レバーで開く扉は緑） */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TArray<TObjectPtr<UStaticMeshComponent>> Emblems;
 };

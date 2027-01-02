@@ -73,6 +73,16 @@ public:
 	/** クリアの成績を自己ベストと比べて保存し、更新したかどうかを Result に書く */
 	void SubmitRecord(struct FERRunResult& Result) const;
 
+	/** 記録と設定を保存する */
+	void SaveRecord(class UERRecordSave* Record) const;
+
+	/** 途中から再開できるセーブを読み込んでいるか */
+	bool HasCheckpoint() const { return !LastSavePointId.IsNone(); }
+
+	/** 初回だけ出すヒントを、もう出したか */
+	bool bHintAlertShown = false;
+	bool bHintChaseShown = false;
+
 	/** タイトル画面を一度表示したか（レベル再読み込みでは出さない） */
 	bool bTitleShown = false;
 

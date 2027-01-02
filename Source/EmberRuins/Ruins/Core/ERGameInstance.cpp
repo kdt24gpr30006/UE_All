@@ -198,5 +198,10 @@ void UERGameInstance::SubmitRecord(FERRunResult& Result) const
 		Record->BestScore = Result.Score;
 	}
 	++Record->ClearCount;
+	SaveRecord(Record);
+}
+
+void UERGameInstance::SaveRecord(UERRecordSave* Record) const
+{
 	UGameplayStatics::SaveGameToSlot(Record, ERRecordSlot, 0);
 }

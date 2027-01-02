@@ -57,14 +57,22 @@ TSharedRef<SWidget> UERTitleWidget::RebuildWidget()
 		AddRow(Column, MakeText(WidgetTree, TEXT("灰の遺跡"), 28, FLinearColor(0.85f, 0.8f, 0.7f)), 6.f);
 		AddRow(Column, MakeText(WidgetTree, TEXT("遺物を 3 つ集めて宝を手にし、崩れる遺跡から 90 秒以内に脱出せよ"), 18, FLinearColor::White), 40.f);
 
+		const UERGameInstance* Progress = Cast<UERGameInstance>(GetGameInstance());
+		const bool bCanContinue = Progress && Progress->HasCheckpoint();
 		UButton* Start = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
-		Start->AddChild(MakeText(WidgetTree, TEXT("  はじめる  "), 26, FLinearColor::Black));
+		Start->AddChild(MakeText(WidgetTree, bCanContinue ? TEXT("  つづきから  ") : TEXT("  はじめる  "), 26, FLinearColor::Black));
 		Start->OnClicked.AddDynamic(this, &UERTitleWidget::HandleStartClicked);
 		AddRow(Column, Start, 36.f);
+		if (bCanContinue)
+		{
+			UButton* NewGame = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
+			NewGame->AddChild(MakeText(WidgetTree, TEXT("  はじめから  "), 20, FLinearColor::Black));
+			NewGame->OnClicked.AddDynamic(this, &UERTitleWidget::HandleNewGameClicked);
+			AddRow(Column, NewGame, 14.f);
+		}
 
-		AddRow(Column, MakeText(WidgetTree, TEXT("WASD: 移動　マウス: 視点　Space: ジャンプ　Shift: 走る（足音が大きい）　C: 忍び足（見つかりにくい）"), 16, FLinearColor(0.7f, 0.7f, 0.7f)), 36.f);
+		AddRow(Column, MakeText(WidgetTree, TEXT("WASD: 移動　マウス: 視点　Space: ジャンプ　Shift: 走る（足音が大きい）　C: 忍び足（見つかりにくい）\nQ: 小石を投げて守護者の気をそらす　P: ポーズと設定"), 16, FLinearColor(0.7f, 0.7f, 0.7f)), 36.f);
 
-		const UERGameInstance* Progress = Cast<UERGameInstance>(GetGameInstance());
 		const UERRecordSave* Record = Progress ? Progress->LoadRecord() : nullptr;
 		if (Record && Record->ClearCount > 0)
 		{
@@ -78,4 +86,9 @@ TSharedRef<SWidget> UERTitleWidget::RebuildWidget()
 void UERTitleWidget::HandleStartClicked()
 {
 	OnStart.Broadcast();
+}
+
+void UERTitleWidget::HandleNewGameClicked()
+{
+	OnNewGame.Broadcast();
 }

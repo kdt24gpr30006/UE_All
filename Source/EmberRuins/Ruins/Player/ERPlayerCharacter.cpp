@@ -6,6 +6,8 @@
 #include "Ruins/Core/ERGameMode.h"
 #include "Ruins/Core/ERGameInstance.h"
 #include "Ruins/Core/ERSfx.h"
+#include "Ruins/Items/ERPebble.h"
+#include "Components/PointLightComponent.h"
 #include "TimerManager.h"
 #include "Ruins/Core/ERPlayerController.h"
 #include "Components/CapsuleComponent.h"
@@ -24,6 +26,15 @@ AERPlayerCharacter::AERPlayerCharacter()
 	PrimaryActorTick.bCanEverTick = true;
 	Health = CreateDefaultSubobject<UERHealthComponent>(TEXT("Health"));
 	Inventory = CreateDefaultSubobject<UERInventoryComponent>(TEXT("Inventory"));
+
+	Lantern = CreateDefaultSubobject<UPointLightComponent>(TEXT("Lantern"));
+	Lantern->SetupAttachment(GetCapsuleComponent());
+	Lantern->SetRelativeLocation(FVector(-70.f, 60.f, 70.f));
+	Lantern->SetLightColor(FLinearColor(1.f, 0.72f, 0.42f));
+	Lantern->SetIntensity(900.f);
+	Lantern->SetAttenuationRadius(750.f);
+	Lantern->SetSourceRadius(12.f);
+	Lantern->SetCastShadows(false);
 }
 
 void AERPlayerCharacter::BeginPlay()
@@ -221,7 +232,13 @@ void AERPlayerCharacter::Tick(float DeltaSeconds)
 
 		// 後半で、体が光に溶けるように小さくなって消える
 		const float Alpha = FMath::Clamp((EscapeElapsed / EscapeDuration - 0.5f) / 0.45f, 0.f, 1.f);
-		GetMesh()->SetRelativeScale3D(MeshBaseScale * (1.f - Alpha * Alpha));
+		// 大きさ 0 は髪の計算が壊れるので、ごく小さくなったら隠す
+		const float Shrink = 1.f - Alpha * Alpha;
+		GetMesh()->SetRelativeScale3D(MeshBaseScale * FMath::Max(Shrink, 0.05f));
+		if (Shrink <= 0.05f)
+		{
+			SetActorHiddenInGame(true);
+		}
 	}
 
 	UpdateSneak();
@@ -349,11 +366,41 @@ void AERPlayerCharacter::UpdateSneak()
 	{
 		bSneaking = false;
 	}
+	if (PC->WasInputKeyJustPressed(EKeys::Q) || PC->WasInputKeyJustPressed(EKeys::Gamepad_RightShoulder))
+	{
+		ERThrow();
+	}
 }
 
 void AERPlayerCharacter::ERSneak()
 {
 	bSneaking = !bSneaking;
+}
+
+bool AERPlayerCharacter::IsPebbleReady() const
+{
+	return GetWorld()->GetTimeSeconds() >= PebbleReadyTime;
+}
+
+void AERPlayerCharacter::ERThrow()
+{
+	if (!IsPebbleReady() || bEscaping || Health->IsDead() || !GetController())
+	{
+		return;
+	}
+	// 見ている方向の、少し上へ投げる
+	FRotator Aim = GetController()->GetControlRotation();
+	Aim.Pitch = FMath::Clamp(FRotator::NormalizeAxis(Aim.Pitch) + 18.f, -20.f, 70.f);
+	const FVector From = GetActorLocation() + FVector(0.f, 0.f, 60.f);
+	FActorSpawnParameters Params;
+	Params.Owner = this;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AERPebble* Pebble = GetWorld()->SpawnActor<AERPebble>(From, Aim, Params))
+	{
+		Pebble->Throw(Aim.Vector() * PebbleSpeed);
+		PebbleReadyTime = GetWorld()->GetTimeSeconds() + PebbleCooldown;
+		ERSfx::Play(this, TEXT("SW_Swing"), 0.35f);
+	}
 }
 
 float AERPlayerCharacter::GetNoiseRadius() const

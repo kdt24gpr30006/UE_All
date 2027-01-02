@@ -1,6 +1,7 @@
 // EmberRuins - 扉
 
 #include "Ruins/Gimmicks/ERDoor.h"
+#include "Ruins/Core/ERShapes.h"
 #include "Ruins/Core/ERSfx.h"
 #include "Ruins/Core/ERGameInstance.h"
 #include "Ruins/Core/ERPlayerController.h"
@@ -41,6 +42,26 @@ AERDoor::AERDoor()
 		DoorMesh->SetStaticMesh(CubeMesh.Object);
 	}
 
+	// 木の板に、横の金具、縁取り、鍵の紋章を付ける（板の中心は 0, 100, 150）
+	UMaterialInterface* Wood = ERShapes::FindMaterial(TEXT("/Game/EmberRuins/Materials/MI_ER_Wood.MI_ER_Wood"));
+	UMaterialInterface* Iron = ERShapes::FindMaterial(TEXT("/Game/EmberRuins/Materials/MI_RS_Dark.MI_RS_Dark"));
+	DoorMesh->SetMaterial(0, Wood);
+	using ERShapes::EShape;
+	for (int32 i = 0; i < 3; ++i)
+	{
+		ERShapes::AddPart(this, Pivot, *FString::Printf(TEXT("Band%d"), i), EShape::Cube, FVector(0.f, 100.f, 40.f + i * 110.f), FRotator::ZeroRotator, FVector(0.25f, 1.98f, 0.16f), Iron);
+	}
+	for (int32 i = 0; i < 4; ++i)
+	{
+		ERShapes::AddPart(this, Pivot, *FString::Printf(TEXT("Seam%d"), i), EShape::Cube, FVector(0.f, 40.f + i * 40.f, 150.f), FRotator::ZeroRotator, FVector(0.21f, 0.025f, 2.96f), Iron);
+	}
+	for (int32 i = 0; i < 2; ++i)
+	{
+		const float Face = i == 0 ? 13.f : -13.f;
+		ERShapes::AddPart(this, Pivot, *FString::Printf(TEXT("Plate%d"), i), EShape::Cylinder, FVector(Face, 100.f, 150.f), FRotator(90.f, 0.f, 0.f), FVector(0.62f, 0.62f, 0.04f), Iron);
+		Emblems.Add(ERShapes::AddPart(this, Pivot, *FString::Printf(TEXT("Emblem%d"), i), EShape::Cylinder, FVector(Face, 100.f, 150.f), FRotator(90.f, 0.f, 0.f), FVector(0.42f, 0.42f, 0.07f), nullptr));
+	}
+
 	Trigger = CreateDefaultSubobject<UBoxComponent>(TEXT("Trigger"));
 	Trigger->SetupAttachment(Root);
 	Trigger->SetBoxExtent(FVector(220.f, 220.f, 150.f));
@@ -51,6 +72,19 @@ AERDoor::AERDoor()
 void AERDoor::BeginPlay()
 {
 	Super::BeginPlay();
+
+	FLinearColor Color(0.08f, 0.8f, 0.2f);
+	switch (RequiredKey)
+	{
+	case EERKeyType::Stone:		Color = FLinearColor(0.05f, 0.25f, 1.f); break;
+	case EERKeyType::Bronze:	Color = FLinearColor(1.f, 0.12f, 0.03f); break;
+	case EERKeyType::Gold:		Color = FLinearColor(1.f, 0.5f, 0.02f); break;
+	default: break;
+	}
+	for (UStaticMeshComponent* Emblem : Emblems)
+	{
+		ERShapes::ApplyGlow(Emblem, Color, 1.2f);
+	}
 
 	// 再読み込み後は、開けた扉を開いた状態にする
 	if (const UERGameInstance* Progress = Cast<UERGameInstance>(GetGameInstance()))
@@ -135,8 +169,13 @@ void AERDoor::HandleBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActo
 	UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
 	AERPlayerCharacter* Player = Cast<AERPlayerCharacter>(OtherActor);
-	if (!Player || bOpen || RequiredKey == EERKeyType::None)
+	if (!Player || bOpen)
 	{
+		return;
+	}
+	if (RequiredKey == EERKeyType::None)
+	{
+		Player->ShowMessage(FText::FromString(TEXT("鍵穴がない。どこかのレバーで開きそうだ")));
 		return;
 	}
 

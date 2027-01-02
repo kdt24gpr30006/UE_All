@@ -62,6 +62,13 @@ private:
 	/** 警戒の表示を更新する（最も警戒している守護者に合わせる） */
 	void UpdateAlert();
 
+	/** 進み具合に合わせて、次にすることを返す */
+	FString GetObjective() const;
+
+	/** 鍵、金貨、小石の表示を更新する */
+	void UpdateItems();
+	FString ItemsShown;
+
 	/** 画面の中央からの位置を指定して、文字を足す */
 	UTextBlock* AddCenterText(class UCanvasPanel* Canvas, float OffsetY, int32 Size);
 

@@ -25,6 +25,24 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Effects")
 	void StartShake(float Duration, float Strength);
 
+	/** ポーズ画面を開く（P / Esc / ゲームパッドのスタート。コンソールからは ERPause） */
+	UFUNCTION(Exec)
+	void ERPause();
+
+	/** ポーズ画面を閉じ、設定を保存して再開する */
+	void ClosePause();
+
+	/** ポーズ画面から、最後の灯火へ戻る（bToTitle ならタイトル画面を出す） */
+	void RestartFromPause(bool bToTitle);
+
+	float GetLookSensitivity() const { return LookSensitivity; }
+	float GetVolume() const { return Volume; }
+	float GetShakeScale() const { return ShakeScale; }
+	void SetSettings(float NewSensitivity, float NewVolume, float NewShakeScale);
+
+	virtual void AddYawInput(float Val) override;
+	virtual void AddPitchInput(float Val) override;
+
 protected:
 	/** HUD のクラス（WBP_Hud を設定する） */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "UI")
@@ -44,6 +62,33 @@ protected:
 
 private:
 	void ShowTitle();
+	void LoadSettings();
+	void SaveSettings() const;
+
+	/** BGM: 普段は探索の曲、追われている時と崩壊中は緊迫した曲へ、なめらかに切り替える */
+	void UpdateMusic(float DeltaTime);
+
+	/** 曲を 1 本、音量 0 から用意する */
+	class UAudioComponent* StartMusic(const TCHAR* Name);
+
+	UFUNCTION()
+	void HandleTitleNewGame();
+
+	float LookSensitivity = 1.f;
+	float Volume = 1.f;
+	float ShakeScale = 1.f;
+
+	UPROPERTY()
+	TObjectPtr<class UERPauseWidget> PauseWidget;
+
+	UPROPERTY()
+	TObjectPtr<class UAudioComponent> ExploreMusic;
+
+	UPROPERTY()
+	TObjectPtr<class UAudioComponent> TensionMusic;
+
+	float ExploreLevel = 0.f;
+	float TensionLevel = 0.f;
 	void StartCollapseEffects();
 
 	UFUNCTION()

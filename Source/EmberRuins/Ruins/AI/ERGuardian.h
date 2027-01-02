@@ -70,6 +70,13 @@ public:
 	/** 攻撃を当てた直後の硬直中か（プレイヤーが逃げるための間） */
 	bool IsRecovering() const;
 
+	/** 剣を振りかぶっている間か */
+	bool IsAttacking() const { return AttackTime >= 0.f; }
+
+	/** 振りかぶってから斬るまでの秒数（この間に離れれば避けられる） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian", meta = (ClampMin = "0.05"))
+	float WindupTime = 0.4f;
+
 	/** 攻撃を当てた後に止まる秒数 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Guardian", meta = (ClampMin = "0"))
 	float RecoverTime = 0.8f;
@@ -86,7 +93,7 @@ public:
 protected:
 	virtual void BeginPlay() override;
 
-	/** 石像兵の見た目（基本形の組み合わせ）。歩行アニメは Tick で手足の角度を動かして付ける */
+	/** 石像兵の見た目（/Game/EmberRuins/Meshes の SM_Guard_ 系）。歩行アニメは Tick で手足の角度を動かして付ける */
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Rig;
 	UPROPERTY()
@@ -121,4 +128,9 @@ private:
 	bool bWasChasing = false;
 	float NextContactTime = 0.f;
 	double RecoverUntil = 0.0;
+	/** 斬り始めてからの時間（負なら攻撃していない） */
+	float AttackTime = -1.f;
+	/** 腕の角度（攻撃の動きをなめらかにつなぐ） */
+	float SwordArmPitch = 0.f;
+	void UpdateAttack(float DeltaSeconds);
 };

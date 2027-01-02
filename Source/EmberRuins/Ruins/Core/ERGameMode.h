@@ -57,6 +57,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Phase")
 	bool HasTreasure() const { return bTreasureTaken; }
 
+	/** 脱出の演出中か */
+	bool IsEscaping() const { return bEscaping; }
+
 	/** 脱出演出を始め、終わったらクリアにする（出口の光へ歩いて消える） */
 	void BeginEscape(class AERPlayerCharacter* Player, const FVector& WalkTarget);
 

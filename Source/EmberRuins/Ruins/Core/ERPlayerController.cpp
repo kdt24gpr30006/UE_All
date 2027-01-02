@@ -7,6 +7,11 @@
 #include "Ruins/UI/ERHudWidget.h"
 #include "Ruins/UI/ERResultWidget.h"
 #include "Ruins/UI/ERTitleWidget.h"
+#include "Ruins/UI/ERPauseWidget.h"
+#include "Ruins/Core/ERRecordSave.h"
+#include "Ruins/AI/ERGuardian.h"
+#include "Ruins/AI/ERGuardianController.h"
+#include "AudioDevice.h"
 #include "Ruins/Core/ERGameInstance.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
@@ -30,6 +35,7 @@ void AERPlayerController::BeginPlay()
 		return;
 	}
 
+	LoadSettings();
 	EnsureHud();
 	BindHudToPawn();
 
@@ -59,6 +65,7 @@ void AERPlayerController::ShowTitle()
 	if (UERTitleWidget* Title = Cast<UERTitleWidget>(TitleWidget))
 	{
 		Title->OnStart.AddDynamic(this, &AERPlayerController::HandleTitleStart);
+		Title->OnNewGame.AddDynamic(this, &AERPlayerController::HandleTitleNewGame);
 		Title->AddToViewport(20);
 
 		FInputModeUIOnly InputMode;
@@ -86,6 +93,13 @@ void AERPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
 
+	UpdateMusic(DeltaTime);
+	if (WasInputKeyJustPressed(EKeys::P) || WasInputKeyJustPressed(EKeys::Escape) || WasInputKeyJustPressed(EKeys::Gamepad_Special_Right))
+	{
+		ERPause();
+		return;
+	}
+
 	float Strength = 0.f;
 	if (bCollapseShake)
 	{
@@ -103,8 +117,10 @@ void AERPlayerController::PlayerTick(float DeltaTime)
 	if (Strength > 0.f)
 	{
 		// 視点を細かく揺らす（平均はゼロなので向きはずれない）
-		AddPitchInput(FMath::FRandRange(-Strength, Strength));
-		AddYawInput(FMath::FRandRange(-Strength, Strength));
+		// （視点の速さの設定には影響されないよう、基底クラスを直接呼ぶ）
+		Strength *= ShakeScale;
+		Super::AddPitchInput(FMath::FRandRange(-Strength, Strength));
+		Super::AddYawInput(FMath::FRandRange(-Strength, Strength));
 	}
 }
 
@@ -242,4 +258,155 @@ void AERPlayerController::ShowResult(TSubclassOf<UERResultWidget> WidgetClass)
 		SetInputMode(InputMode);
 		SetShowMouseCursor(true);
 	}
+}
+
+void AERPlayerController::ERPause()
+{
+	const AERGameMode* GameMode = GetWorld()->GetAuthGameMode<AERGameMode>();
+	if (PauseWidget || TitleWidget || ResultWidget || !GameMode || GameMode->IsEscaping())
+	{
+		return;
+	}
+	PauseWidget = CreateWidget<UERPauseWidget>(this, UERPauseWidget::StaticClass());
+	PauseWidget->AddToViewport(15);
+	FInputModeUIOnly InputMode;
+	InputMode.SetWidgetToFocus(PauseWidget->TakeWidget());
+	SetInputMode(InputMode);
+	SetShowMouseCursor(true);
+	UGameplayStatics::SetGamePaused(this, true);
+}
+
+void AERPlayerController::ClosePause()
+{
+	if (!PauseWidget)
+	{
+		return;
+	}
+	SaveSettings();
+	PauseWidget->RemoveFromParent();
+	PauseWidget = nullptr;
+	SetInputMode(FInputModeGameOnly());
+	SetShowMouseCursor(false);
+	FlushPressedKeys();
+	UGameplayStatics::SetGamePaused(this, false);
+}
+
+void AERPlayerController::RestartFromPause(bool bToTitle)
+{
+	ClosePause();
+	if (UERGameInstance* Progress = Cast<UERGameInstance>(GetGameInstance()))
+	{
+		Progress->bTitleShown = !bToTitle;
+	}
+	if (AERGameMode* GameMode = GetWorld()->GetAuthGameMode<AERGameMode>())
+	{
+		GameMode->RestartGame();
+	}
+}
+
+void AERPlayerController::HandleTitleNewGame()
+{
+	// セーブを消し、レベルを読み込み直して最初の状態にする（タイトルは出し直さない）
+	if (UERGameInstance* Progress = Cast<UERGameInstance>(GetGameInstance()))
+	{
+		Progress->DeleteSave();
+	}
+	HandleTitleStart();
+	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)));
+}
+
+void AERPlayerController::AddYawInput(float Val)
+{
+	Super::AddYawInput(Val * LookSensitivity);
+}
+
+void AERPlayerController::AddPitchInput(float Val)
+{
+	Super::AddPitchInput(Val * LookSensitivity);
+}
+
+void AERPlayerController::SetSettings(float NewSensitivity, float NewVolume, float NewShakeScale)
+{
+	LookSensitivity = FMath::Clamp(NewSensitivity, 0.1f, 5.f);
+	Volume = FMath::Clamp(NewVolume, 0.f, 1.f);
+	ShakeScale = FMath::Clamp(NewShakeScale, 0.f, 1.f);
+	if (FAudioDeviceHandle Device = GetWorld()->GetAudioDevice())
+	{
+		Device->SetTransientPrimaryVolume(Volume);
+	}
+}
+
+void AERPlayerController::LoadSettings()
+{
+	if (const UERGameInstance* Progress = Cast<UERGameInstance>(GetGameInstance()))
+	{
+		const UERRecordSave* Record = Progress->LoadRecord();
+		SetSettings(Record->LookSensitivity, Record->Volume, Record->ShakeScale);
+	}
+}
+
+void AERPlayerController::SaveSettings() const
+{
+	if (const UERGameInstance* Progress = Cast<UERGameInstance>(GetGameInstance()))
+	{
+		UERRecordSave* Record = Progress->LoadRecord();
+		Record->LookSensitivity = LookSensitivity;
+		Record->Volume = Volume;
+		Record->ShakeScale = ShakeScale;
+		Progress->SaveRecord(Record);
+	}
+}
+
+UAudioComponent* AERPlayerController::StartMusic(const TCHAR* Name)
+{
+	USoundWave* Wave = LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("/Game/EmberRuins/Audio/%s.%s"), Name, Name));
+	if (!Wave)
+	{
+		return nullptr;
+	}
+	Wave->bLooping = true;
+	return UGameplayStatics::SpawnSound2D(this, Wave, 0.01f, 1.f, 0.f, nullptr, false, false);
+}
+
+void AERPlayerController::UpdateMusic(float DeltaTime)
+{
+	const AERGameMode* GameMode = GetWorld()->GetAuthGameMode<AERGameMode>();
+	const EERGamePhase Phase = GameMode ? GameMode->GetPhase() : EERGamePhase::Playing;
+	const bool bFinished = Phase == EERGamePhase::GameOver || Phase == EERGamePhase::Cleared;
+	bool bTense = Phase == EERGamePhase::Collapsing;
+	if (!bTense && !bFinished)
+	{
+		for (TActorIterator<AERGuardian> It(GetWorld()); It; ++It)
+		{
+			const AERGuardianController* Brain = Cast<AERGuardianController>(It->GetController());
+			bTense |= Brain && Brain->GetState() == EERGuardianState::Chasing;
+		}
+	}
+
+	// 緊迫した曲は素早く入り、ゆっくり抜ける
+	ExploreLevel = FMath::FInterpConstantTo(ExploreLevel, bFinished ? 0.f : (bTense ? 0.1f : 0.45f), DeltaTime, 0.4f);
+	TensionLevel = FMath::FInterpConstantTo(TensionLevel, bTense ? 0.5f : 0.f, DeltaTime, bTense ? 1.2f : 0.2f);
+
+	auto Apply = [this](TObjectPtr<UAudioComponent>& Music, const TCHAR* Name, float Level)
+	{
+		if (Level > 0.01f)
+		{
+			if (!Music)
+			{
+				Music = StartMusic(Name);
+			}
+			if (Music)
+			{
+				Music->SetVolumeMultiplier(Level);
+			}
+		}
+		else if (Music)
+		{
+			Music->Stop();
+			Music->DestroyComponent();
+			Music = nullptr;
+		}
+	};
+	Apply(ExploreMusic, TEXT("MU_Explore"), ExploreLevel);
+	Apply(TensionMusic, TEXT("MU_Tension"), TensionLevel);
 }

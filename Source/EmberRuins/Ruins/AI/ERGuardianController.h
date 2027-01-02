@@ -25,6 +25,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Guardian")
 	float GetSuspicion() const { return Suspicion; }
 
+	/** 物音がした。Radius 以内で、追跡中でなければ、調べに行く */
+	void HearNoise(const FVector& Location, float Radius);
+
 	virtual void Tick(float DeltaSeconds) override;
 
 protected:

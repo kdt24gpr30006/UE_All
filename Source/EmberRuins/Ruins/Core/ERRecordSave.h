@@ -23,4 +23,16 @@ public:
 	/** 最高得点（0〜100）。ランクはここから求める */
 	UPROPERTY()
 	int32 BestScore = 0;
+
+	/** 視点の速さの倍率 */
+	UPROPERTY()
+	float LookSensitivity = 1.f;
+
+	/** 全体の音量 0..1 */
+	UPROPERTY()
+	float Volume = 1.f;
+
+	/** 画面の揺れの強さ 0..1（酔いやすい人は 0 にできる） */
+	UPROPERTY()
+	float ShakeScale = 1.f;
 };

@@ -47,6 +47,21 @@ public:
 	UFUNCTION(Exec)
 	void ERSneak();
 
+	/** 小石を投げる（Q キーと同じ） */
+	UFUNCTION(Exec)
+	void ERThrow();
+
+	/** 小石を投げられる状態か */
+	bool IsPebbleReady() const;
+
+	/** 次の小石を投げられるまでの秒数 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pebble", meta = (ClampMin = "0"))
+	float PebbleCooldown = 4.f;
+
+	/** 小石を投げる速さ */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pebble")
+	float PebbleSpeed = 1300.f;
+
 	/** 死亡した時に呼ばれる（見た目の演出用） */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Events")
 	void OnDiedBP();
@@ -171,6 +186,12 @@ private:
 	void HandleHealthChanged(float CurrentHp, float MaxHp);
 
 	bool bSneaking = false;
+	double PebbleReadyTime = 0.0;
+
+	/** 腰の小さな灯り。暗い所でも、足元と自分の姿が見えるようにする */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<class UPointLightComponent> Lantern;
+
 	double HitInvulnerableUntil = 0.0;
 	float LastHp = -1.f;
 	/** 画面の赤み 0..1（時間で薄れる） */
